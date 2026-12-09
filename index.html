@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Hành trình đến trái tim 💖</title>
+  <meta name="claude:search" content="Game tỏ tình nhiều màn trên nền hồng pastel. Người chơi mở phong thư, hứng tim, trả lời câu đố, lật thẻ kỷ niệm, ghép ảnh rồi nhận lời tỏ tình với nút Không chạy trốn. Giống các trang confession game dễ thương.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="bg-hearts"></div>
+
+  <div id="app">
+    <header id="topbar">
+      <div id="progress"></div>
+      <div class="top-btns">
+        <button id="fs-btn" aria-label="Toàn màn hình">⛶</button>
+        <button id="music-btn" aria-label="Bật/tắt nhạc">🔇</button>
+      </div>
+    </header>
+    <main id="stage"></main>
+  </div>
+
+  <div id="rotate">
+    <div class="phone">📱</div>
+    <h2>Xoay ngang điện thoại nha</h2>
+    <p>Trò chơi này cần màn hình ngang mới chơi được 🔄</p>
+    <button class="btn" id="rotate-fs">Toàn màn hình & xoay</button>
+  </div>
+
+  <canvas id="fx"></canvas>
+  <div id="toast"></div>
+
+  <script src="config.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/scenes/intro.js"></script>
+  <script src="js/scenes/catchHearts.js"></script>
+  <script src="js/scenes/quiz.js"></script>
+  <script src="js/scenes/memories.js"></script>
+  <script src="js/scenes/puzzle.js"></script>
+  <script src="js/characters.js"></script>
+  <script src="js/scenes/rescue.js"></script>
+  <script src="js/scenes/confess.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
