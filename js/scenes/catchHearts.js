@@ -25,27 +25,39 @@ Scenes.push({
     const scoreEl = root.querySelector(".score");
     const timeEl = root.querySelector(".time");
 
-    let W, H, basketX, items, score, timeLeft, raf, timer, playing = false;
+    let W, H, basketX, items, score, timeLeft, raf, clock = 0, playing = false;
     let lastT = 0, spawnAcc = 0;   // chạy theo thời gian thực, không phụ thuộc FPS
     const R = 24;   // bán kính ảnh tròn
 
-    function drawFace(x, y) {
-      if (!face.complete || !face.naturalWidth) { ctx.font = "34px serif"; ctx.fillText("💖", x, y); return; }
-      ctx.save();
-      ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.closePath();
-      ctx.fillStyle = "#fff"; ctx.shadowColor = "rgba(224,69,127,.45)"; ctx.shadowBlur = 8; ctx.fill();
-      ctx.shadowBlur = 0; ctx.clip();
-      ctx.drawImage(face, x - R, y - R, R * 2, R * 2);
-      ctx.restore();
-      ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2);
-      ctx.lineWidth = 3; ctx.strokeStyle = "#ff6fa3"; ctx.stroke();
+    // ảnh mặt tròn (viền + bóng) vẽ sẵn một lần, mỗi khung hình chỉ dán ảnh
+    let faceSprite = null;
+    function makeFaceSprite() {
+      const pad = 10, w = R * 2 + pad * 2;
+      const c = document.createElement("canvas"); c.width = c.height = Math.ceil(w * DPR);
+      const g = c.getContext("2d"); g.scale(DPR, DPR);
+      const x = w / 2, y = w / 2;
+      g.save();
+      g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.closePath();
+      g.fillStyle = "#fff"; g.shadowColor = "rgba(224,69,127,.45)"; g.shadowBlur = 8 * DPR; g.fill();
+      g.shadowBlur = 0; g.clip();
+      const fs = Math.min(face.naturalWidth, face.naturalHeight);   // cắt giữa ảnh thành hình vuông, không bị méo
+      g.drawImage(face, (face.naturalWidth - fs) / 2, (face.naturalHeight - fs) / 2, fs, fs, x - R, y - R, R * 2, R * 2);
+      g.restore();
+      g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2);
+      g.lineWidth = 3; g.strokeStyle = "#ff6fa3"; g.stroke();
+      c.box = w;
+      return c;
     }
-
+    function drawFace(x, y) {
+      if (!face.complete || !face.naturalWidth) return Sprites.drawEmoji(ctx, "💖", x, y, 34);
+      if (!faceSprite) faceSprite = makeFaceSprite();
+      ctx.drawImage(faceSprite, x - faceSprite.box / 2, y - faceSprite.box / 2, faceSprite.box, faceSprite.box);
+    }
     function resize() {
       const r = wrap.getBoundingClientRect();
       W = r.width; H = r.height;
-      canvas.width = W * devicePixelRatio; canvas.height = H * devicePixelRatio;
-      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     }
 
     function move(e) {
@@ -67,16 +79,20 @@ Scenes.push({
 
     function frame(now) {
       if (!playing) return;
-      const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
+      if (!root.isConnected) { playing = false; return; }          // đã rời màn
+      const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
       lastT = now;
       if (GameState.blocked) { raf = requestAnimationFrame(frame); return; }
+      // đồng hồ chạy theo khung hình: ẩn tab / máy yếu thì thời gian cũng dừng/chậm theo, không bị thua oan
+      clock += dt;
+      const tl = Math.max(0, SECONDS - Math.floor(clock));
+      if (tl !== timeLeft) { timeLeft = tl; timeEl.textContent = tl; if (tl <= 0) return finish(false); }
       ctx.clearRect(0, 0, W, H);
       spawnAcc += dt;
       while (spawnAcc > 0.4) { spawnAcc -= 0.4; spawn(); }   // ~2.5 vật/giây
 
       const by = H - 36;
-      ctx.font = "44px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("🧺", basketX, by);
+      Sprites.drawEmoji(ctx, "🧺", basketX, by, 44);
 
       for (const it of items) {
         const prevY = it.y;
@@ -96,7 +112,7 @@ Scenes.push({
           if (score >= GOAL) return finish(true);
         }
         if (it.hit) continue;
-        if (it.bad) { ctx.font = "34px serif"; ctx.fillText(BAD, it.x, it.y); }
+        if (it.bad) Sprites.drawEmoji(ctx, BAD, it.x, it.y, 34);
         else drawFace(it.x, it.y);
       }
       items = items.filter(it => !it.hit && it.y < H + 40);
@@ -109,19 +125,12 @@ Scenes.push({
       basketX = W / 2; items = []; score = 0; timeLeft = SECONDS;
       scoreEl.textContent = 0; timeEl.textContent = SECONDS;
       playing = true;
-      lastT = 0; spawnAcc = 0.3;
-      timer = setInterval(() => {
-        if (GameState.blocked) return;
-        timeLeft--;
-        timeEl.textContent = timeLeft;
-        if (timeLeft <= 0) finish(false);
-      }, 1000);
+      lastT = 0; spawnAcc = 0.3; clock = 0;
       raf = requestAnimationFrame(frame);
     }
 
     function finish(win) {
       playing = false;
-      clearInterval(timer);
       cancelAnimationFrame(raf);
       const ov = Utils.el("div", "overlay");
       if (win) {
@@ -139,7 +148,12 @@ Scenes.push({
       wrap.appendChild(ov);
     }
 
-    const onResize = () => { if (!root.isConnected) return removeEventListener("resize", onResize); resize(); basketX = Math.min(basketX || W / 2, W - 24); };
+    const onResize = () => {
+      if (!root.isConnected) return removeEventListener("resize", onResize);
+      const oldW = W; resize();
+      if (items && oldW) items.forEach(it => { it.x *= W / oldW; });   // xoay máy: dời vật rơi theo khung mới
+      basketX = Math.min(basketX || W / 2, W - 24);
+    };
     addEventListener("resize", onResize);
 
     // màn hình chờ

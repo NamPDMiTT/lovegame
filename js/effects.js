@@ -1,4 +1,49 @@
 // Hiệu ứng và tiện ích dùng chung
+// Độ nét canvas theo màn hình (giữ nét tối đa, kể cả màn 3x)
+const DPR = window.devicePixelRatio || 1;
+
+// ---------- bộ đệm hình vẽ sẵn: emoji, vầng sáng (vẽ chữ/gradient mỗi khung hình rất chậm trên điện thoại) ----------
+const Sprites = (() => {
+  const cache = new Map();
+  function emoji(ch, size) {                       // size: số điểm ảnh thật trên màn hình (chưa nhân DPR)
+    const s = Math.max(4, Math.round(size)), key = "e" + ch + s;
+    let c = cache.get(key);
+    if (!c) {
+      const w = Math.ceil(s * 1.5);
+      c = document.createElement("canvas"); c.width = c.height = Math.ceil(w * DPR); c.box = w;
+      const g = c.getContext("2d"); g.scale(DPR, DPR);
+      g.font = s + "px serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(ch, w / 2, w / 2);
+      cache.set(key, c);
+    }
+    return c;
+  }
+  // vẽ emoji có tâm (x, y), cỡ size theo đơn vị của ctx; k = tỉ lệ phóng hiện tại của ctx (để chọn độ nét)
+  const q = k => Math.round(k * 8) / 8 || k;       // làm tròn tỉ lệ: thanh địa chỉ ẩn/hiện không tạo thêm hàng loạt hình mới
+  function drawEmoji(ctx, ch, x, y, size, k = 1) {
+    const c = emoji(ch, size * q(k)), w = c.box / q(k);
+    ctx.drawImage(c, x - w / 2, y - w / 2, w, w);
+  }
+  // vầng sáng tròn: stops = [[0, "rgba(...)"], [1, "rgba(...)"]]
+  const stopIds = new WeakMap(); let nextStop = 0;
+  function glow(stops, r, k = 1) {
+    let sid = stopIds.get(stops); if (sid === undefined) { sid = ++nextStop; stopIds.set(stops, sid); }
+    const R = Math.max(2, Math.round(r * q(k))), key = "g" + R + "|" + sid;
+    let c = cache.get(key);
+    if (!c) {
+      c = document.createElement("canvas"); c.width = c.height = Math.ceil(R * 2 * DPR);
+      const g = c.getContext("2d"); g.scale(DPR, DPR);
+      const gr = g.createRadialGradient(R, R, 0, R, R, R);
+      for (const [o, col] of stops) gr.addColorStop(o, col);
+      g.fillStyle = gr; g.fillRect(0, 0, R * 2, R * 2);
+      cache.set(key, c);
+    }
+    return c;
+  }
+  function drawGlow(ctx, stops, cx, cy, r, k = 1) { ctx.drawImage(glow(stops, r, k), cx - r, cy - r, r * 2, r * 2); }
+  return { emoji, drawEmoji, drawGlow };
+})();
+
 const FX = (() => {
   const HEARTS = ["💖", "💕", "💗", "💓", "❤️", "🌸"];
 
@@ -6,6 +51,7 @@ const FX = (() => {
   function startBackgroundHearts(rate = 900) {
     const box = document.getElementById("bg-hearts");
     const spawn = () => {
+      if (document.hidden || box.childElementCount > 40) return;   // ẩn tab thì không sinh thêm (tránh dồn cục bung ra một lúc)
       const s = document.createElement("span");
       s.className = "float-heart";
       s.textContent = HEARTS[Math.floor(Math.random() * HEARTS.length)];
@@ -25,27 +71,29 @@ const FX = (() => {
   let running = false;
 
   function resize() {
-    canvas.width = innerWidth * devicePixelRatio;
-    canvas.height = innerHeight * devicePixelRatio;
-    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    canvas.width = innerWidth * DPR;
+    canvas.height = innerHeight * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
   addEventListener("resize", resize);
   resize();
 
-  function loop() {
+  // chạy theo thời gian thật (k = số "khung 60Hz" đã trôi qua): màn 120Hz không bị rơi nhanh gấp đôi
+  let lastNow = 0;
+  function loop(now) {
+    const k = Math.min(3, lastNow ? (now - lastNow) / (1000 / 60) : 1);
+    lastNow = now;
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     particles = particles.filter(p => p.life > 0);
     for (const p of particles) {
-      p.vy += p.g; p.vx *= p.drag; p.vy *= p.drag;
-      p.x += p.vx; p.y += p.vy; p.life--; p.rot += p.vr;
+      const dr = Math.pow(p.drag, k);
+      p.vy += p.g * k; p.vx *= dr; p.vy *= dr;
+      p.x += p.vx * k; p.y += p.vy * k; p.life -= k; p.rot += p.vr * k;
       ctx.globalAlpha = Math.min(1, p.life / 40);
       ctx.save();
       ctx.translate(p.x, p.y); ctx.rotate(p.rot);
-      if (p.emoji) {
-        ctx.font = p.size + "px serif";
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText(p.emoji, 0, 0);
-      } else {
+      if (p.emoji) Sprites.drawEmoji(ctx, p.emoji, 0, 0, p.size);
+      else {
         ctx.fillStyle = p.color;
         ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
       }
@@ -53,8 +101,11 @@ const FX = (() => {
     }
     ctx.globalAlpha = 1;
     if (particles.length) requestAnimationFrame(loop);
-    else running = false;
+    else { running = false; lastNow = 0; }
   }
+  // giới hạn tổng số hạt: bấm "xem lại pháo hoa" liên tục không làm điện thoại đứng hình
+  const MAX_PARTICLES = 1200;
+  const push = p => { if (particles.length < MAX_PARTICLES) particles.push(p); };
   function kick() { if (!running) { running = true; requestAnimationFrame(loop); } }
 
   const COLORS = ["#ff6fa3", "#ffd166", "#ff8fab", "#c77dff", "#ffffff", "#ff4d6d", "#7bdff2"];
@@ -63,7 +114,7 @@ const FX = (() => {
     const color = COLORS[Math.floor(Math.random() * COLORS.length)];
     for (let i = 0; i < 60; i++) {
       const a = (Math.PI * 2 * i) / 60, sp = 2 + Math.random() * 4;
-      particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0.05, drag: 0.98,
+      push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0.05, drag: 0.98,
         life: 70 + Math.random() * 30, size: 6, color, rot: 0, vr: 0.2 });
     }
     kick();
@@ -71,7 +122,7 @@ const FX = (() => {
 
   function confetti(n = 120) {
     for (let i = 0; i < n; i++) {
-      particles.push({ x: Math.random() * innerWidth, y: -20 - Math.random() * 200,
+      push({ x: Math.random() * innerWidth, y: -20 - Math.random() * 200,
         vx: (Math.random() - 0.5) * 2, vy: 2 + Math.random() * 3, g: 0.03, drag: 0.995,
         life: 220, size: 8 + Math.random() * 6, color: COLORS[i % COLORS.length], rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3 });
     }
@@ -80,9 +131,9 @@ const FX = (() => {
 
   function heartRain(n = 50) {
     for (let i = 0; i < n; i++) {
-      particles.push({ x: Math.random() * innerWidth, y: -30 - Math.random() * 400,
+      push({ x: Math.random() * innerWidth, y: -30 - Math.random() * 400,
         vx: (Math.random() - 0.5), vy: 1.5 + Math.random() * 2.5, g: 0.01, drag: 1,
-        life: 400, size: 18 + Math.random() * 20, emoji: HEARTS[i % HEARTS.length], rot: 0, vr: (Math.random() - 0.5) * 0.05 });
+        life: 400, size: 18 + 4 * Math.floor(Math.random() * 6), emoji: HEARTS[i % HEARTS.length], rot: 0, vr: (Math.random() - 0.5) * 0.05 });
     }
     kick();
   }
@@ -90,8 +141,8 @@ const FX = (() => {
   function burstAt(x, y, emoji = "💖", n = 10) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 3;
-      particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, g: 0.06, drag: 0.98,
-        life: 50, size: 14 + Math.random() * 8, emoji, rot: 0, vr: 0 });
+      push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, g: 0.06, drag: 0.98,
+        life: 50, size: 14 + 4 * Math.floor(Math.random() * 3), emoji, rot: 0, vr: 0 });
     }
     kick();
   }
@@ -115,13 +166,25 @@ const Icons = (() => {
   };
 })();
 
-const GameState = { blocked: false };
+const GameState = {
+  blocked: false,
+  // số lần ngã ở màn giải cứu (lưu lại: tải lại trang vẫn giữ, chơi lại từ đầu thì về 0)
+  getDeaths() { try { return parseInt(localStorage.getItem("love-rescue-deaths")) || 0; } catch (e) { return 0; } },
+  setDeaths(n) { try { localStorage.setItem("love-rescue-deaths", String(n)); } catch (e) {} }
+};
 
 // ---------- tiện ích ----------
 const Utils = {
   // thay {her} {your} bằng tên trong config
   t(str) {
-    return String(str).replace(/\{her\}/g, CONFIG.herName).replace(/\{your\}/g, CONFIG.yourName);
+    // "anh"/"em" viết hoa ở đầu câu, giữa câu viết thường; tên riêng giữ nguyên
+    return String(str).replace(/\{(her|your)\}/g, (m, k, off, s) => {
+      const name = k === "her" ? CONFIG.herName : CONFIG.yourName;
+      if (!/^(anh|em)$/i.test(name)) return name;
+      const before = s.slice(0, off).trimEnd();
+      const start = before === "" || /[.!?…:\n]$/.test(before);
+      return start ? name[0].toUpperCase() + name.slice(1).toLowerCase() : name.toLowerCase();
+    });
   },
 
   el(tag, cls, html) {

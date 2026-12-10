@@ -32,10 +32,11 @@ Scenes.push({
       slot.innerHTML = "";
       opts.innerHTML = "";
       let solved = false;
+      const shownAt = Date.now();          // chạm đôi vào "Câu tiếp" không được chọn luôn đáp án của câu mới
       q.options.forEach((o, idx) => {
         const b = Utils.el("button", "", Utils.t(o));
         b.onclick = () => {
-          if (solved) return;
+          if (solved || Date.now() - shownAt < 300) return;
           if (idx === q.answer) {
             solved = true;
             b.classList.add("right");
@@ -46,6 +47,7 @@ Scenes.push({
             const nb = Utils.el("button", "btn pulse", last ? "Qua màn ➜" : "Câu tiếp ➜");
             nb.onclick = () => { if (last) done(); else { i++; render(); } };
             slot.appendChild(nb);
+            nb.scrollIntoView({ block: "nearest", behavior: "smooth" });
           } else {
             b.classList.remove("wrong");
             void b.offsetWidth; // chạy lại animation rung

@@ -231,27 +231,50 @@ const Characters = (() => {
     return out;
   }
 
-  let off = null;
-  function render(ctx, grid, x, feetY, size, face) {
-    if (!off) { off = document.createElement("canvas"); off.width = W; off.height = H; }
-    const g = off.getContext("2d");
-    g.clearRect(0, 0, W, H);
-    for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) if (grid[y][xx]) { g.fillStyle = grid[y][xx]; g.fillRect(xx, y, 1, 1); }
+  // Vẽ lưới điểm ảnh vào một canvas nhỏ 24x42 (dùng ImageData: nhanh hơn ~1000 lần fillRect)
+  const rgbCache = {};
+  const rgb = c => rgbCache[c] || (rgbCache[c] = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]);
+  function paint(canvas, grid) {
+    const g = canvas.getContext("2d"), img = g.createImageData(W, H), d = img.data;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const c = grid[y][x]; if (!c) continue;
+      const [r, gg, b] = rgb(c), i = (y * W + x) * 4;
+      d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  }
+  function blit(ctx, sprite, x, feetY, size, face) {
     const px = size / (H - OY);
+    if (ctx.getTransform) {                           // bám đúng điểm ảnh màn hình: chạy không bị rung viền
+      const m = ctx.getTransform();
+      if (m.a) { x = (Math.round(m.a * x + m.e) - m.e) / m.a; feetY = (Math.round(m.d * feetY + m.f) - m.f) / m.d; }
+    }
     ctx.save();
     ctx.translate(x, feetY);
     ctx.scale(face, 1);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(off, -W / 2 * px, -H * px, W * px, H * px);
+    ctx.drawImage(sprite, -W / 2 * px, -H * px, W * px, H * px);
     ctx.restore();
   }
+  const newCanvas = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; };
 
+  // Mỗi nhân vật chỉ dựng lại hình ~15 lần/giây (đủ mượt cho pixel art), các khung hình giữa dùng lại
+  const FRAME = 1 / 15;
+  const live = {};
   function draw(ctx, who, x, feetY, opt = {}) {
     const o = { face: 1, state: "idle", t: 0, size: 56, powered: false, ...opt };
     if (o.phase === undefined) o.phase = o.t * 12;
     ctx.fillStyle = "rgba(120,40,70,.18)";                             // bóng dưới chân
     ctx.beginPath(); ctx.ellipse(x, feetY, o.size * 0.17, o.size * 0.04, 0, 0, Math.PI * 2); ctx.fill();
-    render(ctx, build(who, o), x, feetY + o.size / 40, o.size, o.face);
+    let sprite;
+    if (o.still) { sprite = newCanvas(); paint(sprite, build(who, o)); }
+    else {
+      const key = o.state + "|" + o.powered;
+      const m = live[who] || (live[who] = { canvas: newCanvas(), key: null, t: -1 });
+      if (m.key !== key || Math.abs(o.t - m.t) >= FRAME) { paint(m.canvas, build(who, o)); m.key = key; m.t = o.t; }
+      sprite = m.canvas;
+    }
+    blit(ctx, sprite, x, feetY + o.size / 40, o.size, o.face);
   }
 
   function portrait(who, px, state = "idle", face = 1, powered = false) {
@@ -261,7 +284,7 @@ const Characters = (() => {
     c.width = w * d; c.height = px * d;
     const g = c.getContext("2d");
     g.scale(d, d);
-    draw(g, who, w / 2, px * 0.93, { size: px * 0.82, state, face, t: state === "cheer" ? 0 : 0.6, phase: 1.2, powered });
+    draw(g, who, w / 2, px * 0.93, { size: px * 0.82, state, face, t: state === "cheer" ? 0 : 0.6, phase: 1.2, powered, still: true });
     return `<img class="char-portrait" src="${c.toDataURL()}" style="width:${w}px;height:${px}px;image-rendering:pixelated" alt="">`;
   }
 

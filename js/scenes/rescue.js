@@ -10,7 +10,7 @@ Scenes.push({
     const R = cfg.rescue;
     root.innerHTML = `
       <h2>Màn 5: Giải cứu hoàng tử</h2>
-      <div class="catch-hud"><span class="hpv">❤️❤️❤️</span><span>💗 <b class="hp">0</b></span><span class="pw off">🔥 chưa có</span></div>
+      <div class="catch-hud"><span class="hpv" title="Số lần ngã">💀 0</span><span>💗 <b class="hp">0</b>/<span class="hpmax">52</span></span><span class="pw off">🔥 chưa có</span></div>
       <div class="rescue-wrap catch-wrap"><canvas></canvas>
         <div class="pad">
           <div><button data-k="left">◀</button><button data-k="right">▶</button></div>
@@ -41,7 +41,7 @@ Scenes.push({
       [3940, GROUND, 320, 60], [4020, 240, 80, 16], [4150, 190, 80, 16],
       [4600, 262, 60, 16], [4700, GROUND, 450, 60], [4900, 230, 90, 16],
       // khu 3: Lâu đài
-      [CASTLE_X, GROUND, 300, 60], [5550, GROUND, 250, 60], [5600, 230, 70, 16], [5830, 250, 60, 16],
+      [CASTLE_X, GROUND, 300, 60], [5550, GROUND, 250, 60], [5830, 250, 60, 16],
       // khu 4: phòng trùm
       [5920, GROUND, ARENA_END - 5920, 60]
     ].map(box);
@@ -71,15 +71,18 @@ Scenes.push({
     const hearts = [[360, 210], [530, 150], [940, 290], [1250, 210], [1400, 160], [1550, 210], [1940, 220],
       [2060, 170], [2180, 120], [2650, 210], [2800, 150], [2950, 100], [3100, 290], [3200, 290], [3300, 290],
       [3720, 250], [3780, 250], [4060, 210], [4190, 160], [4350, 150], [4510, 150], [4630, 230], [4945, 200],
-      [5000, 290], [5060, 290], [5300, 290], [5500, 240], [5635, 200], [5860, 220], [6000, 290], [6100, 290]
+      [5000, 290], [5060, 290], [5300, 290], [5500, 240], [5860, 220], [6000, 290], [6100, 290]
     ].map(([x, y]) => ({ x, y, got: false }));
-    const snails = [[850, 640, 980], [1300, 1100, 1690], [2000, 1810, 2160], [2700, 2500, 3000], [3050, 3010, 3200],
-      [4100, 3950, 4250], [4800, 4710, 4890], [5650, 5560, 5730], [5400, 5200, 5440]]
+    const snails = [[850, 640, 980], [1300, 1180, 1690], [2000, 1890, 2160], [2700, 2580, 3000], [3050, 3010, 3200],
+      [4100, 4040, 4250], [4800, 4790, 4890], [5400, 5260, 5440]]
       .map(([x, a, b]) => ({ x, y: GROUND - 26, w: 30, h: 26, a, b, dir: -1, dead: 0 }));
+    // tổng tim tối đa = tim rơi + hộp tim + ốc + dơi (hạ được mỗi con cho 1 tim) = 52
     const bats = [[4150, 150, 4000, 4250], [4850, 170, 4720, 5100], [5050, 140, 4900, 5140],
       [5380, 170, 5200, 5540], [6000, 180, 5930, 6160]]
       .map(([x, y0, a, b], i) => ({ x, y: y0, y0, a, b, w: 28, h: 20, dir: -1, dead: 0, ph: i * 1.3 }));
+    const MAX_HEARTS = hearts.length + blocks.filter(b => b.item === "heart").length + snails.length + bats.length;
     const roses = [2290, 3240, 4200, 5100, 5360, 5620, 6150].map(x => ({ x, y: GROUND - 24, w: 22, h: 24 }));   // xương rồng
+    const snailBlockers = roses.concat(gifts);
 
     // trang trí khu đồng cỏ (cố định)
     const deco = [];
@@ -88,7 +91,7 @@ Scenes.push({
     // =====================================================================
     //  NGƯỜI CHƠI + TRẠNG THÁI
     // =====================================================================
-    const P = { x: 60, y: GROUND - 36, w: 24, h: 36, vx: 0, vy: 0, onGround: false, face: 1, inv: 0, coyote: 0, buffer: 0, hp: 3, powered: false, fireCd: 0, shoot: 0, ride: null, dist: 0 };
+    const P = { x: 60, y: GROUND - 36, w: 24, h: 36, vx: 0, vy: 0, onGround: false, face: 1, inv: 0, coyote: 0, buffer: 0, jumpHold: 0, hp: 3, powered: false, fireCd: 0, shoot: 0, ride: null, dist: 0 };
     let checkpoint = 40, collected = 0, won = false, playing = false, raf, lastT = 0, shake = 0;
     const input = { left: false, right: false, jump: false, fire: false };
     const pfire = [], bfire = [], stars = [];
@@ -116,11 +119,20 @@ Scenes.push({
     }
     addEventListener("keydown", onKey);
     addEventListener("keyup", onKey);
+    const releaseAll = () => { for (const k in input) input[k] = false; wrap.querySelectorAll(".pad button.down").forEach(b => b.classList.remove("down")); };
+    const onVis = () => { if (document.hidden) releaseAll(); };
+    addEventListener("blur", releaseAll);
+    document.addEventListener("visibilitychange", onVis);
     wrap.querySelectorAll(".pad button").forEach(b => {
       const k = b.dataset.k;
-      const on = e => { e.preventDefault(); if (playing) press(k, true); b.classList.add("down"); };
+      const on = e => {
+        e.preventDefault();
+        if (b.hasPointerCapture && b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId);   // để trượt ngón ◀→▶ đổi hướng được
+        if (playing) press(k, true); b.classList.add("down");
+      };
       const off = () => { input[k] = false; b.classList.remove("down"); };
       b.addEventListener("pointerdown", on);
+      b.addEventListener("pointerenter", e => { if (e.pointerType === "touch" || e.buttons) on(e); });
       ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, off));
     });
 
@@ -134,17 +146,25 @@ Scenes.push({
       if (gate.closed) w.push(gate);
       return w;
     }
-    function hud() {
-      hpvEl.textContent = "❤️".repeat(Math.max(0, P.hp)) + "🤍".repeat(3 - Math.max(0, P.hp));
+    let hudKey = "";
+    function hud() {                                  // chỉ ghi vào trang khi có thay đổi (ghi DOM mỗi khung hình gây giật)
+      const key = deaths + "|" + P.powered + "|" + collected;
+      if (key === hudKey) return;
+      hudKey = key;
+      hpvEl.textContent = "💀 " + deaths;
       pwEl.textContent = P.powered ? "🔥 bắn được!" : "🔥 chưa có";
       pwEl.classList.toggle("off", !P.powered);
       if (fireBtn) { fireBtn.classList.toggle("off", !P.powered); fireBtn.setAttribute("aria-disabled", String(!P.powered)); }
       hpEl.textContent = collected;
     }
+    root.querySelector(".hpmax").textContent = MAX_HEARTS;
     let lastToast = "", lastToastT = -9;
     function say(msg) { if (msg === lastToast && t - lastToastT < 3) return; lastToast = msg; lastToastT = t; Utils.toast(msg); }
 
+    // 1 mạng: chạm gì cũng về cờ gần nhất (mất váy đen). Đếm số lần ngã, lưu lại để thống kê cuối game.
+    let deaths = GameState.getDeaths();
     function respawn(msg) {
+      deaths++; GameState.setDeaths(deaths);
       P.x = checkpoint; P.y = GROUND - 80; P.vx = P.vy = 0; P.inv = 1.5; P.hp = 3; P.powered = false; P.ride = null;
       pfire.length = 0; bfire.length = 0;
       if (boss.active && !boss.dead) { boss.x = 6780; boss.y = GROUND - boss.h; boss.vx = boss.vy = 0; boss.timer = 2.5; }
@@ -152,10 +172,7 @@ Scenes.push({
     }
     function hurt(fromX) {
       if (P.inv > 0 || won) return;
-      if (P.powered) { P.powered = false; say("Mất sức mạnh ngôi sao rồi 😢 tìm hộp quà ⭐ nha"); }
-      else if (--P.hp <= 0) return respawn("Hết tim rồi 😵 thử lại từ cờ gần nhất nha");
-      P.inv = 1.4; P.vx = (P.x + P.w / 2 < fromX ? -1 : 1) * 300; P.vy = -320;
-      hud();
+      respawn(P.powered ? "Trúng rồi 😵 mất váy đen, quay lại cờ gần nhất nha" : "Trúng rồi 😵 quay lại cờ gần nhất nha");
     }
     function shoot() {
       if (!playing || !P.powered || P.fireCd > 0 || pfire.length >= 3) return;
@@ -205,9 +222,9 @@ Scenes.push({
       P.vx += Math.sign(want * speed - P.vx) * Math.min(Math.abs(want * speed - P.vx), accel * dt);
 
       P.coyote = P.onGround ? 0.1 : P.coyote - dt;
-      P.buffer -= dt; P.fireCd -= dt; P.shoot -= dt;
-      if (P.buffer > 0 && P.coyote > 0) { P.vy = -640; P.buffer = 0; P.coyote = 0; P.ride = null; }
-      if (!input.jump && P.vy < -250) P.vy = -250;             // thả nút sớm thì nhảy thấp
+      P.buffer -= dt; P.fireCd -= dt; P.shoot -= dt; P.jumpHold -= dt;
+      if (P.buffer > 0 && P.coyote > 0) { P.vy = -640; P.buffer = 0; P.coyote = 0; P.ride = null; P.jumpHold = 0.05; }
+      if (!input.jump && P.jumpHold <= 0 && P.vy < -250) P.vy = -250;             // thả nút sớm thì nhảy thấp
       P.vy = Math.min(P.vy + 1800 * dt, 900);
 
       const ws = walls();
@@ -220,15 +237,17 @@ Scenes.push({
       P.y += P.vy * dt;
       P.onGround = false;
       for (const s of ws) if (hit(P, s)) {
+        if (s === cage) { P.x = cage.x - P.w; continue; }         // không cho đứng trên nóc lồng (né hết đạn rồng)
         if (P.vy > 0) { P.y = s.y - P.h; P.onGround = true; P.ride = null; }
         else { P.y = s.y + s.h; if (s.block) bumpBlock(s); }
         P.vy = 0;
       }
       if (P.vy >= 0) for (const m of movers)                     // bục mây: chỉ đáp từ trên xuống
-        if (P.x + P.w > m.x + 2 && P.x < m.x + m.w - 2 && prevBottom <= m.y + 3 + Math.max(0, m.dy) && P.y + P.h >= m.y) {
+        if (P.x + P.w > m.x + 2 && P.x < m.x + m.w - 2 && prevBottom <= m.y + 3 + Math.abs(m.dy) && P.y + P.h >= m.y) {
           P.y = m.y - P.h; P.vy = 0; P.onGround = true; P.ride = m;
         }
       if (P.ride && (P.x + P.w < P.ride.x || P.x > P.ride.x + P.ride.w)) P.ride = null;
+      if (P.ride && !P.onGround) P.ride = null;                 // lơ lửng ở mép mây thì rơi hẳn
       if (P.y > VIEW_H + 60) respawn("Ối, rơi mất rồi 😝 thử lại nha");
       P.inv -= dt;
 
@@ -262,7 +281,13 @@ Scenes.push({
       for (const s of snails) {
         if (s.dead) continue;
         s.x += s.dir * 45 * dt;
-        if (s.x < s.a || s.x + s.w > s.b) s.dir *= -1;
+        // tới mép vùng đi thì kẹp lại rồi quay đầu (đổi dấu thẳng sẽ bị kẹt rung qua lại nếu lỡ vượt quá mép)
+        if (s.x < s.a) { s.x = s.a; s.dir = 1; } else if (s.x + s.w > s.b) { s.x = s.b - s.w; s.dir = -1; }
+        // gặp xương rồng hoặc hộp quà thì quay đầu, không bò xuyên qua
+        for (const o of snailBlockers) if (s.x < o.x + o.w && s.x + s.w > o.x) {
+          if (s.dir > 0) { s.x = o.x - s.w; s.dir = -1; } else { s.x = o.x + o.w; s.dir = 1; }
+          break;
+        }
         if (!hit(P, s)) continue;
         if (P.vy > 0 && P.y + P.h - s.y < 16) { s.dead = 1; P.vy = -420; collected++; hud(); sparkle(s.x + 15, s.y, "💖"); }
         else { hurt(s.x + s.w / 2); if (P.inv > 1.3) say("Nhảy lên đầu 🐌 hoặc bắn cầu lửa nha!"); }
@@ -271,7 +296,7 @@ Scenes.push({
       for (const b of bats) {
         if (b.dead) continue;
         b.x += b.dir * 70 * dt;
-        if (b.x < b.a || b.x + b.w > b.b) b.dir *= -1;
+        if (b.x < b.a) { b.x = b.a; b.dir = 1; } else if (b.x + b.w > b.b) { b.x = b.b - b.w; b.dir = -1; }
         b.y = b.y0 + Math.sin(t * 3 + b.ph) * 28;
         if (!hit(P, b)) continue;
         if (P.vy > 0 && P.y + P.h - b.y < 14) { b.dead = 1; P.vy = -420; collected++; hud(); sparkle(b.x + 14, b.y, "💖"); }
@@ -345,7 +370,9 @@ Scenes.push({
       if (B.onGround && B.timer < 0.3 && B.vx && B.act % 4 === 2) B.vx = 0;
       B.vy = Math.min(B.vy + 1500 * dt, 900);
       B.x += B.vx * dt; B.y += B.vy * dt;
+      const bx0 = B.x;
       B.x = Math.max(6420, Math.min(6940 - B.w, B.x));
+      if (B.x !== bx0) B.vx = 0;                                  // chạm biên thì đứng lại, không đi tại chỗ
       if (B.y + B.h >= GROUND) {
         if (!B.onGround && B.vy > 200) { shake = 0.35; B.vx = 0; }
         B.y = GROUND - B.h; B.vy = 0; B.onGround = true;
@@ -363,7 +390,7 @@ Scenes.push({
       for (let i = bfire.length - 1; i >= 0; i--) {
         const f = bfire[i];
         f.x += f.vx * dt;
-        if (hit(P, f)) { hurt(f.x + 9); bfire.splice(i, 1); continue; }
+        if (hit(P, f)) { bfire.splice(i, 1); hurt(f.x + 9); break; }   // hurt() xoá sạch bfire nên phải thoát vòng lặp
         if (f.x < ARENA_X - 40 || f.x > ARENA_END) bfire.splice(i, 1);
       }
     }
@@ -380,20 +407,25 @@ Scenes.push({
     function resize() {
       const r = wrap.getBoundingClientRect();
       W = r.width; H = r.height;
-      canvas.width = W * devicePixelRatio; canvas.height = H * devicePixelRatio;
-      scale = Math.min(H / VIEW_H, W / 480);
-      offY = H / scale - VIEW_H;
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+      scale = Math.min((H - 16) / VIEW_H, W / 480);
+      offY = (H - 16) / scale - VIEW_H;        // chừa 16px dưới đáy cho nút bấm đỡ che nhân vật
     }
     function rr(x, y, w, h, r) {
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
       ctx.fill();
     }
+    // emoji đáy tại y (vẽ từ hình đệm sẵn, nhanh hơn fillText nhiều)
     function emoji(ch, x, y, size, flip) {
-      ctx.save(); ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
-      ctx.font = size + "px serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-      ctx.fillText(ch, 0, 0); ctx.restore();
+      if (!flip) return Sprites.drawEmoji(ctx, ch, x, y - size * 0.5, size, scale);
+      ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1);
+      Sprites.drawEmoji(ctx, ch, 0, y - size * 0.5, size, scale);
+      ctx.restore();
     }
+    const TORCH = [[0, "rgba(255,190,90,.25)"], [1, "rgba(255,190,90,0)"]];
+    const STARGLOW = [[0, "rgba(255,240,120,.7)"], [1, "rgba(255,240,120,0)"]];
+    const AURA = [[0, "rgba(255,230,110,.45)"], [1, "rgba(255,230,110,0)"]];
     const mix = (a, b, k) => {
       const pa = a.match(/\w\w/g).map(h => parseInt(h, 16)), pb = b.match(/\w\w/g).map(h => parseInt(h, 16));
       return "rgb(" + pa.map((v, i) => Math.round(v + (pb[i] - v) * k)).join(",") + ")";
@@ -417,6 +449,7 @@ Scenes.push({
     }
 
     function drawBackground(vw) {
+      if (camX >= CASTLE_X) return;                   // trong lâu đài: tường che kín, khỏi vẽ trời
       const castle = Math.max(0, Math.min(1, (camX + vw * 0.6 - CASTLE_X) / 400));
       const sky = ctx.createLinearGradient(0, 0, 0, H);
       sky.addColorStop(0, mix("ffd9e8", "3a1d3c", castle)); sky.addColorStop(1, mix("fff4f8", "6a3058", castle));
@@ -450,7 +483,7 @@ Scenes.push({
         ctx.globalAlpha = castle;
         ctx.fillStyle = "#fff6c8";
         for (let i = 0; i < 30; i++) {
-          const x = ((i * 97) % 600) - (camX * 0.05) % 600, y = (i * 53) % 200;
+          const span = vw + 20, x = ((((i * 97) - camX * 0.05) % span) + span) % span - 10, y = (i * 53) % 200;
           ctx.globalAlpha = castle * (0.4 + 0.6 * Math.abs(Math.sin(t * 1.5 + i)));
           ctx.fillRect(x, y, 2, 2);
         }
@@ -459,6 +492,20 @@ Scenes.push({
       ctx.restore();
     }
 
+    let brick = null;
+    function brickPattern() {
+      if (brick) return brick;
+      const k = 2, c = document.createElement("canvas"); c.width = 40 * k; c.height = 40 * k;
+      const g = c.getContext("2d"); g.scale(k, k);
+      g.fillStyle = "#7a3866"; g.fillRect(0, 0, 40, 40);
+      g.strokeStyle = "rgba(0,0,0,.12)"; g.lineWidth = 1; g.beginPath();
+      g.moveTo(0, 0.5); g.lineTo(40, 0.5); g.moveTo(0, 20.5); g.lineTo(40, 20.5);
+      g.moveTo(0.5, 0); g.lineTo(0.5, 20); g.moveTo(20.5, 20); g.lineTo(20.5, 40);
+      g.stroke();
+      brick = ctx.createPattern(c, "repeat");
+      if (brick.setTransform) brick.setTransform(new DOMMatrix().scale(1 / k));
+      return brick;
+    }
     function drawCastleInterior(vw) {
       if (camX + vw < CASTLE_X - 120) return;
       // mặt tiền lâu đài + cổng
@@ -469,15 +516,11 @@ Scenes.push({
       emoji("🚩", fx + 66, -26, 22);
       ctx.fillStyle = "#4a2040"; ctx.beginPath(); ctx.moveTo(fx + 30, GROUND); ctx.lineTo(fx + 30, GROUND - 70); ctx.arc(fx + 60, GROUND - 70, 30, Math.PI, 0); ctx.lineTo(fx + 90, GROUND); ctx.fill();
       // tường gạch bên trong
-      ctx.fillStyle = "#7a3866"; ctx.fillRect(CASTLE_X, -300, ARENA_END - CASTLE_X, GROUND + 300);
-      ctx.strokeStyle = "rgba(0,0,0,.12)"; ctx.lineWidth = 1;
-      const x0 = Math.max(CASTLE_X, Math.floor(camX / 40) * 40), x1 = Math.min(ARENA_END, camX + vw + 40);
-      ctx.beginPath();
-      for (let y = 0; y < GROUND; y += 20) {
-        ctx.moveTo(x0, y); ctx.lineTo(x1, y);
-        for (let x = x0 + ((y / 20) % 2) * 20; x < x1; x += 40) { ctx.moveTo(x, y); ctx.lineTo(x, y + 20); }
-      }
-      ctx.stroke();
+      // tường gạch: một mẫu 40x40 vẽ sẵn rồi lát (trước đây ~950 nét vẽ mỗi khung hình)
+      ctx.fillStyle = "#7a3866"; ctx.fillRect(CASTLE_X, -300, ARENA_END - CASTLE_X, 300);
+      ctx.fillStyle = brickPattern();
+      const x0 = Math.max(CASTLE_X, camX - 40), x1 = Math.min(ARENA_END, camX + vw + 40);
+      if (x1 > x0) ctx.fillRect(x0, 0, x1 - x0, GROUND);
       // cửa sổ hình tim + đuốc
       for (let x = CASTLE_X + 100; x < ARENA_END - 150; x += 260) {
         if (x < camX - 60 || x > camX + vw + 60) continue;
@@ -487,9 +530,7 @@ Scenes.push({
         ctx.fillStyle = "#5a2c1e"; ctx.fillRect(x + 120, 170, 6, 22);
         ctx.fillStyle = "#ffb347"; ctx.beginPath(); ctx.ellipse(x + 123, 164 + fl * 0.3, 6, 10 + fl, 0, 0, 7); ctx.fill();
         ctx.fillStyle = "#fff1a8"; ctx.beginPath(); ctx.ellipse(x + 123, 167, 3, 5, 0, 0, 7); ctx.fill();
-        const g = ctx.createRadialGradient(x + 123, 166, 2, x + 123, 166, 60);
-        g.addColorStop(0, "rgba(255,190,90,.25)"); g.addColorStop(1, "rgba(255,190,90,0)");
-        ctx.fillStyle = g; ctx.fillRect(x + 63, 106, 120, 120);
+        Sprites.drawGlow(ctx, TORCH, x + 123, 166, 60, scale);
       }
       // rèm phòng trùm
       ctx.fillStyle = "#b8326a";
@@ -637,11 +678,9 @@ Scenes.push({
       ctx.restore();
     }
 
-    function drawFire(f, color1, color2) {
-      const g = ctx.createRadialGradient(f.cx, f.cy, 1, f.cx, f.cy, f.r * 1.8);
-      g.addColorStop(0, "#fffbe0"); g.addColorStop(0.45, color1); g.addColorStop(1, color2);
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.cx, f.cy, f.r * 1.8, 0, 7); ctx.fill();
-    }
+    const FIRE_BOSS = [[0, "#fffbe0"], [0.45, "#c070ff"], [1, "rgba(110,40,200,0)"]];
+    const FIRE_PLAYER = [[0, "#fffbe0"], [0.45, "#ff9a3c"], [1, "rgba(255,60,120,0)"]];
+    function drawFire(cx, cy, r, stops) { Sprites.drawGlow(ctx, stops, cx, cy, r * 1.8, scale); }
 
     function drawBossBar() {
       if (!boss.active || boss.dead) return;
@@ -654,8 +693,9 @@ Scenes.push({
     }
 
     function draw() {
-      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       const vw = W / scale;
+      const vis = x => x > camX - 60 && x < camX + vw + 60;   // chỉ vẽ thứ nằm trong khung nhìn
       camX = Math.max(0, Math.min(WORLD_W - vw, P.x - vw * 0.4));
       if (gate.closed) camX = Math.max(camX, Math.min(ARENA_X - 20, WORLD_W - vw));
       drawBackground(vw);
@@ -665,9 +705,9 @@ Scenes.push({
       ctx.save(); ctx.translate(-camX, 0);
       drawCastleInterior(vw);
       for (const d of deco) if (d.x > camX - 40 && d.x < camX + vw + 40) drawDeco(d);
-      sign(120, "Lâu đài ➜➜➜");
-      sign(3540, "Cầu mây ☁️");
-      sign(CASTLE_X + 70, "Coi chừng rồng 🐉");
+      if (vis(120)) sign(120, "Lâu đài ➜➜➜");
+      if (vis(3540)) sign(3540, "Cầu mây ☁️");
+      if (vis(CASTLE_X + 70)) sign(CASTLE_X + 70, "Coi chừng rồng 🐉");
 
       // tháp nhốt hoàng tử
       ctx.fillStyle = "#c46a98"; ctx.fillRect(tower.x, tower.y, tower.w, tower.h);
@@ -682,22 +722,21 @@ Scenes.push({
         ctx.fillStyle = "#3a2238"; ctx.fillRect(gate.x, gate.y, gate.w, gate.h);
         ctx.fillStyle = "#6c4a6a"; for (let y = 10; y < GROUND; y += 24) ctx.fillRect(gate.x, y, gate.w, 4);
       }
-      for (const f of flags.slice(1)) emoji(checkpoint >= f.x ? "🚩" : "🏳️", f.x, f.y, 26);
-      for (const h of hearts) if (!h.got) emoji("💗", h.x, h.y + 10 + Math.sin(t * 4 + h.x) * 3, 20);
+      for (let i = 1; i < flags.length; i++) { const f = flags[i]; if (vis(f.x)) emoji(checkpoint >= f.x ? "🚩" : "🏳️", f.x + 9, f.y + 4, 26); }   // cán cờ nằm bên trái hình: dời để cán cắm đúng f.x, chạm đất
+      for (const h of hearts) if (!h.got && vis(h.x)) emoji("💗", h.x, h.y + 10 + Math.sin(t * 4 + h.x) * 3, 20);
       for (const s of stars) {
         const cx = s.x + 10, cy = s.y + 10;
-        const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 22); g.addColorStop(0, "rgba(255,240,120,.7)"); g.addColorStop(1, "rgba(255,240,120,0)");
-        ctx.fillStyle = g; ctx.fillRect(cx - 22, cy - 22, 44, 44);
+        Sprites.drawGlow(ctx, STARGLOW, cx, cy, 22, scale);
         starShape(cx, cy, 11, "#ffd447"); starShape(cx, cy, 6, "#fff3a6");
         ctx.fillStyle = "#6b3f26"; ctx.fillRect(cx - 3, cy - 2, 1.5, 3); ctx.fillRect(cx + 1.5, cy - 2, 1.5, 3);
       }
-      for (const r of roses) emoji("🌵", r.x + r.w / 2, r.y + r.h + 3, 28);
-      for (const s of snails) if (!s.dead) emoji("🐌", s.x + 15, s.y + s.h + 2, 30, s.dir > 0);
-      for (const b of bats) if (!b.dead) emoji("🦇", b.x + 14, b.y + b.h + 4, 28, b.dir > 0);
+      for (const r of roses) if (vis(r.x)) emoji("🌵", r.x + r.w / 2, r.y + r.h + 3, 28);
+      for (const s of snails) if (!s.dead && vis(s.x)) emoji("🐌", s.x + 15, s.y + s.h + 2, 30, s.dir > 0);
+      for (const b of bats) if (!b.dead && vis(b.x)) emoji("🦇", b.x + 14, b.y + b.h + 4, 28, b.dir > 0);
 
       // hoàng tử + lồng
       const princeState = won ? "cheer" : boss.dead ? "wave" : "idle";
-      Characters.draw(ctx, "namsong", cage.x + cage.w / 2 + (won ? -8 : 0), cage.y + cage.h, { face: -1, state: princeState, t, size: 62 });
+      if (vis(cage.x)) Characters.draw(ctx, "namsong", cage.x + cage.w / 2 + (won ? -8 : 0), cage.y + cage.h, { face: -1, state: princeState, t, size: 62 });
       if (!cage.open) {
         ctx.strokeStyle = cage.locked ? "#8a5a6e" : "#e9b8cc"; ctx.lineWidth = 4;
         ctx.strokeRect(cage.x, cage.y, cage.w, cage.h);
@@ -706,23 +745,21 @@ Scenes.push({
       } else emoji("💞", cage.x + cage.w / 2 - 20, cage.y - 4 + Math.sin(t * 5) * 4, 26);
 
       drawBoss();
-      for (const f of bfire) drawFire({ cx: f.x + 9, cy: f.y + 9, r: 8 }, "#c070ff", "rgba(110,40,200,0)");
-      for (const f of pfire) drawFire({ cx: f.x, cy: f.y, r: f.r }, "#ff9a3c", "rgba(255,60,120,0)");
+      for (const f of bfire) drawFire(f.x + 9, f.y + 9, 8, FIRE_BOSS);
+      for (const f of pfire) drawFire(f.x, f.y, f.r, FIRE_PLAYER);
 
       // công chúa (nhấp nháy khi vừa bị chạm, phát sáng khi có sức mạnh ngôi sao)
       if (P.inv <= 0 || Math.floor(t * 12) % 2) {
         const cx = P.x + P.w / 2;
         if (P.powered) {
-          const g = ctx.createRadialGradient(cx, P.y + 14, 4, cx, P.y + 14, 40);
-          g.addColorStop(0, "rgba(255,230,110,.45)"); g.addColorStop(1, "rgba(255,230,110,0)");
-          ctx.fillStyle = g; ctx.fillRect(cx - 40, P.y - 26, 80, 80);
+          Sprites.drawGlow(ctx, AURA, cx, P.y + 14, 40, scale);
           starShape(cx + Math.cos(t * 5) * 20, P.y + 6 + Math.sin(t * 5) * 8, 4, "#ffd447");
         }
         const st = won ? "cheer" : P.shoot > 0 ? "shoot" : !P.onGround ? (P.vy < 0 ? "jump" : "fall") : Math.abs(P.vx) > 20 ? "run" : "idle";
         Characters.draw(ctx, "mycay", cx, P.y + P.h, { face: won ? 1 : P.face, state: st, t, size: 56, phase: P.dist * 0.075, powered: P.powered });
       }
       ctx.restore();
-      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       drawBossBar();
     }
 
@@ -739,6 +776,8 @@ Scenes.push({
       cancelAnimationFrame(raf);
       removeEventListener("keydown", onKey);
       removeEventListener("keyup", onKey);
+      removeEventListener("blur", releaseAll);
+      document.removeEventListener("visibilitychange", onVis);
       removeEventListener("resize", resize);
     }
 
@@ -748,7 +787,7 @@ Scenes.push({
       FX.heartRain(30);
       setTimeout(() => {
         const ov = Utils.el("div", "overlay", `<div class="char-row">${Characters.portrait("mycay", 90, "cheer")}<span>💞</span>${Characters.portrait("namsong", 90, "cheer", -1)}</div>
-          <h2>${Utils.t(R.winTitle)}</h2><p>${Utils.t(R.winText)}</p><p class="hint">Nhặt được ${collected} 💗 trên đường đi</p>`);
+          <h2>${Utils.t(R.winTitle)}</h2><p>${Utils.t(R.winText)}</p><p class="hint">Nhặt được ${collected}/${MAX_HEARTS} 💗 · ngã ${deaths} lần 💀</p>`);
         const b = Utils.el("button", "btn pulse", "Nghe anh nói nè ➜");
         b.onclick = done;
         ov.appendChild(b);

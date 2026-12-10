@@ -4,6 +4,8 @@ const App = (() => {
   const musicBtn = document.getElementById("music-btn");
 
   // ---------- nhạc: mp3 trong máy, dự phòng YouTube ----------
+  function stopUnlock() { ["click", "touchend", "keydown"].forEach(ev => document.removeEventListener(ev, onFirstTapRef, true)); }
+  let onFirstTapRef = null;
   let musicOn = false;
   let mode = "audio";          // "audio" | "youtube" | "none"
   let ytPlayer = null, ytReady = false, wantPlay = false;
@@ -41,7 +43,7 @@ const App = (() => {
     musicOn = on;
     wantPlay = on;
     if (mode === "audio") {
-      if (on) audio.play().catch(() => { musicOn = false; updateBtn(); });
+      if (on) audio.play().then(stopUnlock).catch(() => { musicOn = false; updateBtn(); });
       else audio.pause();
     } else if (mode === "youtube" && ytReady) {
       on ? ytPlayer.playVideo() : ytPlayer.pauseVideo();
@@ -50,7 +52,7 @@ const App = (() => {
   }
   function updateBtn() { musicBtn.innerHTML = musicOn ? Icons.soundOn : Icons.soundOff; musicBtn.classList.toggle("on", musicOn); }
   updateBtn();
-  musicBtn.onclick = () => setMusic(!musicOn);
+  musicBtn.onclick = () => { stopUnlock(); setMusic(!musicOn); };   // người chơi tự chọn thì thôi tự bật nhạc
 
   // ---------- thanh tiến trình ----------
   Scenes.forEach(() => progress.appendChild(Utils.el("span", "", "❤️")));
@@ -59,14 +61,13 @@ const App = (() => {
   }
 
   // ---------- chạy màn ----------
-  let current = -1;
+  let current = -1, nav = 0;
   async function goTo(i) {
-    const old = stage.querySelector(".scene");
-    if (old) {
-      old.classList.add("leaving");
-      await Utils.wait(450);
-      old.remove();
-    }
+    const tok = ++nav;                          // bấm liên tiếp: chỉ lần chuyển màn cuối cùng có hiệu lực
+    stage.querySelectorAll(".scene:not(.leaving)").forEach(old => old.classList.add("leaving"));
+    if (stage.querySelector(".scene")) await Utils.wait(450);
+    if (tok !== nav) return;
+    stage.querySelectorAll(".scene.leaving").forEach(old => old.remove());
     current = i;
     checkOrientation();
     const scene = Utils.el("section", "scene");
@@ -87,7 +88,8 @@ const App = (() => {
   function checkOrientation() {
     const scene = Scenes[current];
     const portrait = innerHeight > innerWidth;
-    const block = isTouch && portrait && !!(scene && scene.landscape);
+    const small = Math.min(innerWidth, innerHeight) < 600;   // iPad dọc vẫn đủ rộng để chơi
+    const block = isTouch && small && portrait && !!(scene && scene.landscape);
     GameState.blocked = block;
     rotateEl.classList.toggle("show", block);
   }
@@ -143,7 +145,11 @@ const App = (() => {
   const SAVE_KEY = "love-journey-progress";
   function saveProgress(i) { try { localStorage.setItem(SAVE_KEY, String(i)); } catch (e) {} }
   function loadProgress() { try { return parseInt(localStorage.getItem(SAVE_KEY)) || 0; } catch (e) { return 0; } }
-  function restart() { saveProgress(0); markProgress(0); goTo(0); }
+  function restart() {
+    saveProgress(0); markProgress(0); GameState.setDeaths(0);
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);   // bỏ #manN để tải lại không nhảy về màn cũ
+    goTo(0);
+  }
 
   // #manN trên địa chỉ để nhảy tới màn khi test (vd #man5), không có thì lấy màn đã lưu
   const hashN = parseInt((location.hash.match(/\d+/) || [])[0]);
@@ -156,12 +162,24 @@ const App = (() => {
     if (!isNaN(n) && n < Scenes.length) { markProgress(n); goTo(n); }
   });
 
-  // Vào giữa chừng thì không có phong thư: lần chạm đầu tiên sẽ bật nhạc
+  // Vào giữa chừng thì không có phong thư: lần chạm đầu tiên sẽ bật nhạc.
+  // Dùng click/touchend/keydown (trên điện thoại pointerdown không được tính là thao tác cho phép phát nhạc);
+  // chỉ gỡ khi nhạc đã phát thật, chạm hụt thì lần sau thử lại.
   const startMusic = () => { if (!musicOn && mode !== "none") setMusic(true); };
-  document.addEventListener("pointerdown", function once(e) {
-    if (e.target === musicBtn) return;
-    document.removeEventListener("pointerdown", once);
+  const onFirstTap = e => {
+    if (musicBtn.contains(e.target)) return;
+    if (musicOn || mode === "none") return stopUnlock();
     startMusic();
+  };
+  onFirstTapRef = onFirstTap;
+  ["click", "touchend", "keydown"].forEach(ev => document.addEventListener(ev, onFirstTap, true));
+
+  // ẩn app / khoá máy thì tạm dừng nhạc, quay lại thì phát tiếp
+  let pausedByHide = false;
+  document.addEventListener("visibilitychange", () => {
+    if (mode !== "audio") return;
+    if (document.hidden) { if (musicOn && !audio.paused) { audio.pause(); pausedByHide = true; } }
+    else if (pausedByHide) { pausedByHide = false; if (musicOn) audio.play().catch(() => {}); }
   });
 
   return { startMusic, restart };

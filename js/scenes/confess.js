@@ -3,6 +3,7 @@ window.Scenes = window.Scenes || [];
 Scenes.push({
   name: "confess",
   async init(root, cfg, done) {
+    const photoP = Utils.loadImage(cfg.finalImage, "👩‍❤️‍👨", 340);   // tải sẵn ảnh cuối trong lúc đọc thư
     // --- phần 1: bức thư ---
     root.innerHTML = `<div class="card letter"></div><div class="slot" style="min-height:52px"></div>`;
     const letter = root.querySelector(".letter");
@@ -33,6 +34,10 @@ Scenes.push({
         </div>
       </div>`;
     const zone = root.querySelector(".ask-zone");
+    // chạm đôi vào "Tiếp tục" không được rơi trúng nút mới hiện ra
+    const askBtns = root.querySelector(".ask-btns");
+    askBtns.style.pointerEvents = "none";
+    setTimeout(() => { askBtns.style.pointerEvents = ""; }, 450);
     const yes = root.querySelector("#yes-btn");
     const no = root.querySelector("#no-btn");
     let tries = 0, scale = 1;
@@ -41,7 +46,9 @@ Scenes.push({
       e.preventDefault();
       tries++;
       no.textContent = Utils.t(cfg.noButtonTexts[Math.min(tries, cfg.noButtonTexts.length - 1)]);
-      scale = Math.min(scale + 0.15, 2.2);
+      // nút Đồng ý to dần nhưng không tràn khỏi màn hình
+      const maxScale = Math.max(1.2, Math.min(2.2, (zone.clientWidth - 24) / (yes.offsetWidth || 1), innerHeight / 3 / (yes.offsetHeight || 1)));
+      scale = Math.min(scale + 0.15, maxScale);
       yes.style.transform = `scale(${scale})`;
 
       const z = zone.getBoundingClientRect();
@@ -71,17 +78,23 @@ Scenes.push({
 
     yes.onclick = async () => {
       // --- phần 3: kết thúc ---
-      const photo = await Utils.loadImage(cfg.finalImage, "👩‍❤️‍👨", 340);
+      yes.onclick = null; no.style.pointerEvents = "none";        // chỉ chạy một lần
+      const photo = await photoP;
       root.innerHTML = `
         <div class="heart-photo final-photo" style="background-image:url('${photo}')"></div>
         <h1>${Utils.t(cfg.finalMessage)}</h1>
         ${cfg.finalSub ? `<p class="hint">${Utils.t(cfg.finalSub)}</p>` : ""}
+        <p class="hint stats">Thống kê: ngã ${GameState.getDeaths()} lần trên đường giải cứu hoàng tử 💀</p>
         <div class="ask-btns" style="flex-wrap:wrap">
           <button class="btn ghost btn-ic replay">${Icons.sparkle}<span>Xem lại pháo hoa</span></button>
           <button class="btn btn-ic restart">${Icons.replay}<span>Chơi lại từ đầu</span></button>
         </div>`;
-      root.querySelector(".restart").onclick = () => App.restart();
+      const restartBtn = root.querySelector(".restart");
+      restartBtn.onclick = () => { restartBtn.disabled = true; App.restart(); };
+      let lastShow = 0;
       const celebrate = () => {
+        if (Date.now() - lastShow < 3500) return;                  // đang bắn pháo hoa thì chờ xong đợt này
+        lastShow = Date.now();
         FX.heartRain(60);
         FX.confetti(150);
         for (let k = 0; k < 8; k++) setTimeout(() => FX.firework(), k * 450);

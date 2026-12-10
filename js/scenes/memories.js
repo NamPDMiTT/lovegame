@@ -37,17 +37,18 @@ Scenes.push({
 
         const [a, b] = open;
         open = [];
-        if (a.dataset.id === b.dataset.id) {
+        if (imgs[a.dataset.id] === imgs[b.dataset.id]) {   // so theo ảnh (ít ảnh hơn 6 thì ảnh lặp lại vẫn ghép được)
           a.classList.add("matched"); b.classList.add("matched");
           caption.textContent = Utils.t(mems[id].caption);
           const r = b.getBoundingClientRect();
           FX.burstAt(r.left + r.width / 2, r.top + r.height / 2, "💕", 8);
           if (++matched === 6) {
             setTimeout(() => {
-              caption.textContent = "Mỗi kỷ niệm với em đều đáng nhớ 🥹";
+              caption.textContent = "Mỗi kỷ niệm với em đều đáng nhớ 🥰";
               const btn = Utils.el("button", "btn pulse", "Màn tiếp theo ➜");
               btn.onclick = done;
               root.appendChild(btn);
+              btn.scrollIntoView({ block: "end", behavior: "smooth" });   // màn thấp: cuộn tới nút
               FX.confetti(80);
             }, 700);
           }

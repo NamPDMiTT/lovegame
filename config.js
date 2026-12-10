@@ -36,7 +36,7 @@ const CONFIG = {
     { q: "Mình gặp nhau lần đầu ở đâu?", options: ["Quán cà phê", "Trên mạng", "Trường học", "Đám cưới bạn"], answer: 1, sweet: "Cảm ơn mạng internet đã mang em đến với anh 📱💕" },
     { q: "Món {your} biết {her} thích nhất?", options: ["Tokbokki", "Bún bò", "Pizza", "Rau củ"], answer: 0, sweet: "Tokbokki cay cay, em ăn xuýt xoa mà vẫn đòi thêm, anh nhớ hết 🌶️" },
     { q: "Màu {her} thích nhất?", options: ["Trắng", "Đen", "Hồng", "Xanh dương"], answer: 1, sweet: "Màu đen như những buổi tối mình call video, trời tối mà lòng anh sáng rực vì có em 🖤📞" },
-    { q: "Lần đầu mình đi chơi riêng là đi đâu?", options: ["Nintendo", "Photobooth", "Music box", "Ăn Hamburger"], answer: 2, sweet: "Hôm đó anh chẳng nhớ hát bài gì, chỉ nhớ em ngồi cạnh 🎤" },
+    { q: "Lần đầu mình đi chơi riêng là đi đâu?", options: ["Nintendo", "Photobooth", "Music box", "Ăn hamburger"], answer: 2, sweet: "Hôm đó anh chẳng nhớ hát bài gì, chỉ nhớ em ngồi cạnh 🎤" },
     { q: "{your} thích điều gì nhất ở {her}?", options: ["Mũi", "Đôi mắt", "Đôi môi", "Tất cả"], answer: 3, sweet: "Đáp án đúng luôn là tất cả 💯" }
   ],
 
