@@ -6,6 +6,16 @@
   <title>Hành trình đến trái tim 💖</title>
   <meta name="claude:search" content="Game tỏ tình nhiều màn trên nền hồng pastel. Người chơi mở phong thư, hứng tim, trả lời câu đố, lật thẻ kỷ niệm, ghép ảnh rồi nhận lời tỏ tình với nút Không chạy trốn. Giống các trang confession game dễ thương.">
 
+  <!-- web app (PWA): cài lên màn hình chính, chơi được khi không có mạng -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#ff6fa3">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Trái tim 💖">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="assets/icons/favicon.png">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
@@ -17,6 +27,7 @@
     <header id="topbar">
       <div id="progress"></div>
       <div class="top-btns">
+        <button id="install-btn" aria-label="Cài app" title="Cài app" hidden>📲</button>
         <button id="fs-btn" aria-label="Toàn màn hình">⛶</button>
         <button id="music-btn" aria-label="Bật/tắt nhạc">🔇</button>
       </div>
@@ -29,6 +40,14 @@
     <h2>Xoay ngang điện thoại nha</h2>
     <p>Trò chơi này cần màn hình ngang mới chơi được 🔄</p>
     <button class="btn" id="rotate-fs">Toàn màn hình & xoay</button>
+  </div>
+
+  <div id="install-tip" hidden>
+    <div class="card">
+      <h2>Cài app lên điện thoại 💖</h2>
+      <p id="install-tip-text"></p>
+      <button class="btn" id="install-tip-ok">Đã hiểu</button>
+    </div>
   </div>
 
   <canvas id="fx"></canvas>

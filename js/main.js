@@ -109,6 +109,32 @@ const App = (() => {
   if (!canFs) rotateFs.style.display = "none";
   rotateFs.onclick = goFullscreenLandscape;
 
+  // ---------- web app: đăng ký service worker + nút cài app ----------
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
+  const installBtn = document.getElementById("install-btn");
+  const installTip = document.getElementById("install-tip");
+  const standalone = matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || navigator.standalone;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let deferredPrompt = null;
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredPrompt = e; installBtn.hidden = false; });
+  addEventListener("appinstalled", () => { installBtn.hidden = true; deferredPrompt = null; });
+  if (!standalone && isIOS) installBtn.hidden = false;      // iPhone không có nút cài tự động, chỉ hướng dẫn
+  installBtn.onclick = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice.catch(() => {});
+      deferredPrompt = null; installBtn.hidden = true;
+    } else {
+      document.getElementById("install-tip-text").innerHTML = isIOS
+        ? "Mở bằng <b>Safari</b>, bấm nút <b>Chia sẻ</b> ⬆️ rồi chọn <b>Thêm vào MH chính</b> ➕"
+        : "Mở menu ⋮ của trình duyệt rồi chọn <b>Cài đặt ứng dụng</b> hoặc <b>Thêm vào màn hình chính</b>";
+      installTip.hidden = false;
+    }
+  };
+  document.getElementById("install-tip-ok").onclick = () => { installTip.hidden = true; };
+
   // ---------- lưu tiến trình (tải lại trang vẫn ở màn đang chơi) ----------
   const SAVE_KEY = "love-journey-progress";
   function saveProgress(i) { try { localStorage.setItem(SAVE_KEY, String(i)); } catch (e) {} }

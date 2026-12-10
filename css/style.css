@@ -43,7 +43,7 @@ body {
 #progress span { filter: grayscale(1) opacity(.35); transition: filter .5s, transform .5s; }
 #progress span.on { filter: none; transform: scale(1.15); }
 .top-btns { display: flex; gap: 8px; }
-#music-btn, #fs-btn {
+#music-btn, #fs-btn, #install-btn {
   border: none; background: rgba(255,255,255,.7); border-radius: 50%;
   width: 40px; height: 40px; font-size: 18px; cursor: pointer;
   box-shadow: 0 2px 8px rgba(224,69,127,.25);
@@ -290,3 +290,11 @@ p.hint { font-size: 15px; opacity: .8; }
 .char-row { display: flex; align-items: flex-end; justify-content: center; gap: 6px; font-size: 26px; }
 .char-row span { padding-bottom: 18px; }
 .char-row .char-portrait { width: auto !important; height: min(140px, 24vh) !important; }
+
+/* ---------- cài web app ---------- */
+#install-btn[hidden], #install-tip[hidden] { display: none; }
+#install-tip { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
+  background: rgba(107,42,69,.35); padding: 20px; }
+#install-tip .card { background: var(--cream); border-radius: var(--radius); padding: 22px; max-width: 360px; text-align: center;
+  box-shadow: 0 10px 30px rgba(224,69,127,.3); }
+#install-tip p { margin: 10px 0 16px; line-height: 1.5; }
