@@ -918,7 +918,7 @@ Scenes.push({
     }
 
     // màn hình hướng dẫn
-    const ov = Utils.el("div", "overlay", `<div class="char-row">${Characters.portrait("mycay", 80, "run")}<span>➜ 🏰 🐉</span>${Characters.portrait("namsong", 80, "wave", -1)}</div>
+    const ov = Utils.el("div", "overlay", `<div class="char-row">${Characters.portrait("mycay", 80, "idle")}<span>➜ 🏰 🐉</span>${Characters.portrait("namsong", 80, "wave", -1)}</div>
       <p>${Utils.t(R.intro)}</p>
       <p class="hint">◀ ▶ chạy · ▲ nhảy · 🔥 bắn (máy tính: mũi tên, Space, phím X)<br>Húc hộp quà ❓ để lấy ⭐ → váy đen + bắn cầu lửa hạ Rồng Chia Ly · né 🌵</p>`);
     const sb = Utils.el("button", "btn pulse", "Lên đường! 👑");

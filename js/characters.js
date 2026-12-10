@@ -100,7 +100,9 @@ const Characters = (() => {
       for (let x = 5; x <= 21; x++) if ((x * 7) % 3 === 0) set(x + sway, U(28), null);   // ngọn tóc so le
       for (let y = 13; y <= 26; y += 3) { set(7 + (y > 20 ? sway : 0), U(y), c.hairHi); set(19 + (y > 20 ? sway : 0), U(y + 1), c.hairHi); }
       // tay sau (vai phía mặt đang nhìn, bị thân che một phần)
-      arm(16, p.upB, p.foB, COL.skinSh, COL.skinSh);
+      const shoot = o.state === "shoot";
+      const air = o.state === "jump" || o.state === "fall";
+      if (!shoot && !happy && !air) arm(16, p.upB, p.foB, COL.skinSh, COL.skinSh);
       // giày (thấy dưới váy)
       for (const [hx, th, kn] of [[12, p.thB, p.knB], [15, p.thF, p.knF]]) {
         const [kx, ky] = end(hx, U(26), th, 6.5), [fx, fy] = end(kx, ky, th - kn, 6.5);
@@ -153,9 +155,22 @@ const Characters = (() => {
       // vương miện nhỏ
       span(U(2), 10, 15, COL.gold); set(11, U(1), COL.gold); set(13, U(0), COL.gold); set(13, U(1), COL.gem); set(15, U(1), COL.gold);
       // tay trước (vai phía người xem, vẽ đè lên thân) — trước đây để nhầm bên nên thân trông như quay ngược với mặt
-      const shoot = o.state === "shoot";
-      arm(10, shoot ? 1.3 : p.upF, shoot ? 0.15 : p.foF, COL.skin, COL.skin, null, shoot ? 6 : 4);   // bắn: tay vươn hẳn ra trước
-      set(9, U(19), c.top); set(10, U(19), c.top); set(17, U(19), c.topSh); set(18, U(19), c.topSh);   // tay áo bồng
+      if (happy) {                                                  // reo mừng: hai tay giơ chữ V ra hai bên, vẽ sau tóc cho khỏi bị che
+        const wig = p.upF - 2.75;
+        arm(16, 2.2 + wig, 0.3, COL.skin, COL.skin);
+        arm(10, -2.2 - wig, -0.3, COL.skin, COL.skin);
+      } else if (air) {                                            // nhảy: tay giơ lên · rơi: dang tay ra (như bản cũ), vẽ sau tóc
+        arm(16, p.upF, p.foF, COL.skin, COL.skin, null, o.state === "jump" ? 5 : 4);
+        arm(10, p.upB, p.foB, COL.skin, COL.skin);
+      } else if (shoot) {                                           // bắn: tay phía mặt nhìn duỗi thẳng ra trước, dày 2 điểm ảnh + bàn tay
+        arm(10, 0.15, 0.3, COL.skin, COL.skin);
+        for (let x = 18; x <= 21; x++) { set(x, U(19), COL.skin); set(x, U(20), COL.skin); }
+        for (let x = 18; x <= 21; x++) set(x, U(21), COL.skinSh);
+        set(22, U(18), COL.skin); set(22, U(19), COL.skin); set(23, U(19), COL.skin); set(22, U(20), COL.skin); set(23, U(20), COL.skin); set(22, U(21), COL.skinSh);
+      } else arm(10, p.upF, p.foF, COL.skin, COL.skin);
+      set(9, U(19), c.top); set(10, U(19), c.top);                                   // tay áo bồng
+      if (shoot) { set(16, U(19), c.top); set(17, U(19), c.top); set(16, U(20), c.topSh); set(17, U(20), c.topSh); }
+      else { set(17, U(19), c.topSh); set(18, U(19), c.topSh); }
     } else {
       const c = NAM;
       // áo choàng bay phía sau
