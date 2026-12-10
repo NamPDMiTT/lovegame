@@ -49,7 +49,8 @@ const Characters = (() => {
   // ---------- dựng lưới điểm ảnh ----------
   function build(who, o) {
     const G = Array.from({ length: H }, () => new Array(W).fill(null));
-    const set = (x, y, c) => { x = Math.round(x); y = Math.round(y) + OY; if (x >= 0 && x < W && y >= 0 && y < H) G[y][x] = c; };
+    let clipX = -1;                                              // vẽ tay xa: bỏ phần bị thân che (x < clipX)
+    const set = (x, y, c) => { x = Math.round(x); y = Math.round(y) + OY; if (x < clipX) return; if (x >= 0 && x < W && y >= 0 && y < H) G[y][x] = c; };
     const span = (y, x0, x1, c) => { for (let x = Math.round(x0); x <= Math.round(x1); x++) set(x, y, c); };
     const rect = (x, y, w, h, c) => { for (let j = 0; j < h; j++) span(y + j, x, x + w - 1, c); };
     const ell = (cx, cy, rx, ry, c, keep) => {
@@ -102,7 +103,6 @@ const Characters = (() => {
       // tay sau (vai phía mặt đang nhìn, bị thân che một phần)
       const shoot = o.state === "shoot";
       const air = o.state === "jump" || o.state === "fall";
-      if (!shoot && !happy && !air) arm(16, p.upB, p.foB, COL.skinSh, COL.skinSh);
       // giày (thấy dưới váy)
       for (const [hx, th, kn] of [[12, p.thB, p.knB], [15, p.thF, p.knF]]) {
         const [kx, ky] = end(hx, U(26), th, 6.5), [fx, fy] = end(kx, ky, th - kn, 6.5);
@@ -162,12 +162,16 @@ const Characters = (() => {
       } else if (air) {                                            // nhảy: tay giơ lên · rơi: dang tay ra (như bản cũ), vẽ sau tóc
         arm(16, p.upF, p.foF, COL.skin, COL.skin, null, o.state === "jump" ? 5 : 4);
         arm(10, p.upB, p.foB, COL.skin, COL.skin);
-      } else if (shoot) {                                           // bắn: tay phía mặt nhìn duỗi thẳng ra trước, dày 2 điểm ảnh + bàn tay
-        arm(10, 0.15, 0.3, COL.skin, COL.skin);
-        for (let x = 18; x <= 21; x++) { set(x, U(19), COL.skin); set(x, U(20), COL.skin); }
-        for (let x = 18; x <= 21; x++) set(x, U(21), COL.skinSh);
-        set(22, U(18), COL.skin); set(22, U(19), COL.skin); set(23, U(19), COL.skin); set(22, U(20), COL.skin); set(23, U(20), COL.skin); set(22, U(21), COL.skinSh);
-      } else arm(10, p.upF, p.foF, COL.skin, COL.skin);
+      } else if (shoot) {                                           // bắn: hai tay cùng duỗi ra trước, hai bàn tay chụm lại
+        for (let x = 18; x <= 21; x++) { set(x, U(19), COL.skin); set(x, U(20), COL.skinSh); }        // tay xa (viền bóng dưới tách 2 tay)
+        line(10, U(19), 14, U(21), COL.skin);                                                          // tay gần vắt qua ngực
+        for (let x = 14; x <= 21; x++) { set(x, U(21), COL.skin); set(x, U(22), COL.skinSh); }
+        for (const y of [19, 21]) { set(22, U(y), COL.skin); set(23, U(y), COL.skin); }               // hai bàn tay chụm
+        for (const y of [20, 22]) { set(22, U(y), COL.skinSh); set(23, U(y), COL.skinSh); }
+      } else {
+        clipX = 18; arm(18, p.upB, p.foB, COL.skinSh, COL.skinSh); clipX = -1;   // tay xa: chỉ hiện phần thò ra ngoài mép thân
+        arm(10, p.upF, p.foF, COL.skin, COL.skin);
+      }
       set(9, U(19), c.top); set(10, U(19), c.top);                                   // tay áo bồng
       if (shoot) { set(16, U(19), c.top); set(17, U(19), c.top); set(16, U(20), c.topSh); set(17, U(20), c.topSh); }
       else { set(17, U(19), c.topSh); set(18, U(19), c.topSh); }
