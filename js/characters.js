@@ -74,8 +74,8 @@ const Characters = (() => {
     const happy = o.state === "cheer";
 
     // tay: vai → khuỷu → bàn tay
-    const arm = (sx, a1, a2, sleeve, hand, extra) => {
-      const [ex, ey] = end(sx, U(19), a1, 4), [hx, hy] = end(ex, ey, a1 + a2, 4);
+    const arm = (sx, a1, a2, sleeve, hand, extra, len = 4) => {
+      const [ex, ey] = end(sx, U(19), a1, len), [hx, hy] = end(ex, ey, a1 + a2, len);
       line(sx, U(19), ex, ey, sleeve); line(ex, ey, hx, hy, extra || sleeve);
       set(hx, hy, hand); set(hx + 1, hy, hand);
     };
@@ -99,8 +99,8 @@ const Characters = (() => {
       }
       for (let x = 5; x <= 21; x++) if ((x * 7) % 3 === 0) set(x + sway, U(28), null);   // ngọn tóc so le
       for (let y = 13; y <= 26; y += 3) { set(7 + (y > 20 ? sway : 0), U(y), c.hairHi); set(19 + (y > 20 ? sway : 0), U(y + 1), c.hairHi); }
-      // tay sau
-      arm(10, p.upB, p.foB, COL.skinSh, COL.skinSh);
+      // tay sau (vai phía mặt đang nhìn, bị thân che một phần)
+      arm(16, p.upB, p.foB, COL.skinSh, COL.skinSh);
       // giày (thấy dưới váy)
       for (const [hx, th, kn] of [[12, p.thB, p.knB], [15, p.thF, p.knF]]) {
         const [kx, ky] = end(hx, U(26), th, 6.5), [fx, fy] = end(kx, ky, th - kn, 6.5);
@@ -152,9 +152,10 @@ const Characters = (() => {
       span(U(4), 10, 13, c.hairHi); set(9, U(5), c.hairHi); set(14, U(5), c.hairHi);
       // vương miện nhỏ
       span(U(2), 10, 15, COL.gold); set(11, U(1), COL.gold); set(13, U(0), COL.gold); set(13, U(1), COL.gem); set(15, U(1), COL.gold);
-      // tay trước
-      arm(17, p.upF, p.foF, COL.skin, COL.skin);
-      set(17, U(19), c.top); set(18, U(19), c.top); set(9, U(19), c.topSh); set(10, U(19), c.topSh);   // tay áo bồng
+      // tay trước (vai phía người xem, vẽ đè lên thân) — trước đây để nhầm bên nên thân trông như quay ngược với mặt
+      const shoot = o.state === "shoot";
+      arm(10, shoot ? 1.3 : p.upF, shoot ? 0.15 : p.foF, COL.skin, COL.skin, null, shoot ? 6 : 4);   // bắn: tay vươn hẳn ra trước
+      set(9, U(19), c.top); set(10, U(19), c.top); set(17, U(19), c.topSh); set(18, U(19), c.topSh);   // tay áo bồng
     } else {
       const c = NAM;
       // áo choàng bay phía sau

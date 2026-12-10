@@ -490,7 +490,9 @@ Scenes.push({
     }
 
     function drawBackground(vw) {
-      if (camX >= CASTLE_X) return;                   // trong lâu đài: tường che kín, khỏi vẽ trời
+      if (camX >= CASTLE_X) {                         // trong lâu đài: tường che gần hết, chỉ tô 1 màu (miệng hố siro lộ phần này)
+        ctx.fillStyle = "#5e2a52"; ctx.fillRect(0, 0, W, H); return;
+      }
       const castle = Math.max(0, Math.min(1, (camX + vw * 0.6 - CASTLE_X) / 400));
       const sky = ctx.createLinearGradient(0, 0, 0, H);
       sky.addColorStop(0, mix("ffd9e8", "3a1d3c", castle)); sky.addColorStop(1, mix("fff4f8", "6a3058", castle));
