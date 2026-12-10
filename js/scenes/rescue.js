@@ -119,22 +119,62 @@ Scenes.push({
     }
     addEventListener("keydown", onKey);
     addEventListener("keyup", onKey);
-    const releaseAll = () => { for (const k in input) input[k] = false; wrap.querySelectorAll(".pad button.down").forEach(b => b.classList.remove("down")); };
+    const releaseAll = () => { for (const k in input) input[k] = false; releaseAllPad(); };
     const onVis = () => { if (document.hidden) releaseAll(); };
     addEventListener("blur", releaseAll);
     document.addEventListener("visibilitychange", onVis);
-    wrap.querySelectorAll(".pad button").forEach(b => {
-      const k = b.dataset.k;
-      const on = e => {
-        e.preventDefault();
-        if (b.hasPointerCapture && b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId);   // để trượt ngón ◀→▶ đổi hướng được
-        if (playing) press(k, true); b.classList.add("down");
-      };
-      const off = () => { input[k] = false; b.classList.remove("down"); };
-      b.addEventListener("pointerdown", on);
-      b.addEventListener("pointerenter", e => { if (e.pointerType === "touch" || e.buttons) on(e); });
-      ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, off));
-    });
+    // Nút cảm ứng: theo dõi từng ngón tay ở cả khung (không gắn vào từng nút) nên
+    //  - trượt ngón ◀ ↔ ▶ đổi hướng ngay, nhấc ngón ở đâu cũng nhả nút (không bị kẹt)
+    //  - chạm lệch ra ngoài mép nút một chút vẫn ăn (vùng bấm rộng hơn hình nút)
+    //  - chặn giữ lâu hiện kính lúp / bôi chọn, chạm đúp phóng to trên iPhone
+    const padBtns = [...wrap.querySelectorAll(".pad button")];
+    const inOverlay = e => e.target && e.target.closest && e.target.closest(".overlay");
+    const ptrs = new Map();                                  // pointerId -> phím đang giữ
+    const touchHeld = new Set();
+    function keyAt(x, y, tol = 14) {
+      let best = null, bd = Infinity;
+      for (const b of padBtns) {
+        const r = b.getBoundingClientRect(); if (!r.width) continue;
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const d = Math.hypot(x - cx, y - cy);
+        if (d < r.width / 2 + tol && d < bd) { bd = d; best = b.dataset.k; }
+      }
+      return best;
+    }
+    function syncPad() {
+      const held = new Set(ptrs.values());
+      for (const b of padBtns) {
+        const k = b.dataset.k, want = held.has(k);
+        b.classList.toggle("down", want);
+        if (want && !touchHeld.has(k)) { touchHeld.add(k); if (playing) press(k, true); }
+        else if (!want && touchHeld.has(k)) { touchHeld.delete(k); input[k] = false; }
+      }
+    }
+    const padDown = e => {
+      if ((e.pointerType === "mouse" && e.button !== 0) || inOverlay(e)) return;
+      const k = keyAt(e.clientX, e.clientY); if (!k) return;
+      e.preventDefault();
+      if (e.target.releasePointerCapture && e.target.hasPointerCapture && e.target.hasPointerCapture(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
+      ptrs.set(e.pointerId, k); syncPad();
+    };
+    const padMove = e => {
+      if (!ptrs.has(e.pointerId)) return;
+      const k = keyAt(e.clientX, e.clientY, 34);                       // đang giữ thì nới vùng: trượt qua khe giữa 2 nút không bị nhả
+      if (k && k !== ptrs.get(e.pointerId)) { ptrs.set(e.pointerId, k); syncPad(); }
+      else if (!k && ptrs.get(e.pointerId)) { ptrs.set(e.pointerId, null); syncPad(); }
+    };
+    const padUp = e => { if (ptrs.delete(e.pointerId)) syncPad(); };
+    const noTouchDefault = e => { if (e.cancelable && !inOverlay(e)) e.preventDefault(); };   // không kính lúp, không chạm đúp phóng to, không cuộn
+    wrap.addEventListener("pointerdown", padDown);
+    addEventListener("pointermove", padMove);
+    addEventListener("pointerup", padUp);
+    addEventListener("pointercancel", padUp);
+    wrap.addEventListener("touchstart", noTouchDefault, { passive: false });
+    wrap.addEventListener("touchmove", noTouchDefault, { passive: false });
+    wrap.addEventListener("touchend", noTouchDefault, { passive: false });
+    wrap.addEventListener("contextmenu", noTouchDefault);
+    wrap.addEventListener("dblclick", noTouchDefault);
+    const releaseAllPad = () => { ptrs.clear(); syncPad(); };
 
     // =====================================================================
     //  LUẬT CHƠI
@@ -345,18 +385,19 @@ Scenes.push({
         return;
       }
       const px = P.x + P.w / 2, bx = B.x + B.w / 2;
-      B.dir = px < bx ? -1 : 1;
+      B.dir = Math.abs(B.vx) > 25 ? Math.sign(B.vx) : px < bx ? -1 : 1;   // đang đi/nhảy thì quay theo hướng đi, đứng yên thì nhìn người chơi
       const rage = B.hp <= B.max / 2;
       B.timer -= dt;
       if (B.timer <= 0) {
         const plan = ["fire", "walk", "fire", "jump"];
         const a = plan[B.act++ % plan.length];
         if (a === "fire") {
-          B.mouth = 0.5;
+          B.mouth = 0.5; B.vx = 0; B.dir = px < bx ? -1 : 1;
           const shots = rage ? [0, 0.45] : [0];
           shots.forEach((d, i) => setTimeout(() => {
             if (B.dead || !B.active) return;
             const high = (B.act + i) % 2 === 0;
+            B.dir = P.x + P.w / 2 < B.x + B.w / 2 ? -1 : 1;
             const y = high ? GROUND - 62 : GROUND - 16;
             bfire.push({ x: B.x + (B.dir > 0 ? B.w : 0) - 9, y: y - 9, w: 18, h: 18, vx: B.dir * (rage ? 250 : 200) });
           }, d * 1000));
@@ -568,6 +609,81 @@ Scenes.push({
       ctx.fillStyle = s.y >= GROUND ? "#8fd6a0" : "#fff0f6"; rr(s.x, s.y, s.w, 7, 4);   // cỏ trên mặt đất
     }
 
+    // hố ngoài đồng cỏ: lòng hố sâu tối màu (trước đây lộ nền trắng trông như con đường bắc qua)
+    const gaps = (() => {
+      const g = solids.filter(s => s.y === GROUND && s.x < CASTLE_X).sort((a, b) => a.x - b.x), out = [];
+      for (let i = 1; i < g.length; i++) { const a = g[i - 1].x + g[i - 1].w, b = g[i].x; if (b > a + 4) out.push([a, b]); }
+      return out;
+    })();
+    function drawGap(a, b) {
+      const gr = ctx.createLinearGradient(0, GROUND, 0, VIEW_H + 40);
+      gr.addColorStop(0, "#c25a8a"); gr.addColorStop(0.45, "#7c2f60"); gr.addColorStop(1, "#3e1634");
+      ctx.fillStyle = gr; ctx.fillRect(a, GROUND + 4, b - a, VIEW_H + 200);
+      ctx.fillStyle = "rgba(0,0,0,.18)";                                       // bóng hai thành hố
+      ctx.fillRect(a, GROUND + 4, 6, VIEW_H + 200); ctx.fillRect(b - 6, GROUND + 4, 6, VIEW_H + 200);
+    }
+    // ốc sên tự vẽ (emoji mỗi máy quay một hướng khác nhau nên trông như đi lùi)
+    function drawSnail(s) {
+      const c = Math.sin(t * 7 + s.x * 0.05) * 1.5;                            // co duỗi khi bò
+      ctx.save(); ctx.translate(s.x + 15, s.y + s.h); ctx.scale(s.dir < 0 ? -1 : 1, 1);   // +x = phía trước mặt
+      ctx.lineJoin = "round"; ctx.lineWidth = 1.4; ctx.strokeStyle = "#b8735a";
+      ctx.fillStyle = "#ffd6ae"; ctx.beginPath();
+      ctx.moveTo(-17, 0); ctx.lineTo(10 + c, 0); ctx.quadraticCurveTo(17 + c, 0, 16 + c, -7);
+      ctx.lineTo(15 + c, -15); ctx.quadraticCurveTo(12 + c, -20, 8 + c, -16); ctx.lineTo(6, -7); ctx.lineTo(-15, -4); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(13 + c, -17); ctx.lineTo(16 + c, -25); ctx.moveTo(10 + c, -17); ctx.lineTo(10 + c, -24); ctx.stroke();
+      ctx.fillStyle = "#6b3a2a"; ctx.beginPath(); ctx.arc(16 + c, -25.5, 1.8, 0, 7); ctx.arc(10 + c, -24.5, 1.8, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(13 + c, -12, 1.4, 0, 7); ctx.fill();
+      ctx.fillStyle = "#ff9dbf"; ctx.beginPath(); ctx.arc(14.5 + c, -9, 1.6, 0, 7); ctx.fill();     // má hồng
+      // vỏ xoắn
+      ctx.fillStyle = "#e9799f"; ctx.strokeStyle = "#a8436f"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(-3, -13, 11, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      for (let a = 0; a < 11; a += 0.3) { const r = 9 - a * 0.75; ctx.lineTo(-3 + Math.cos(a) * r, -13 + Math.sin(a) * r); }
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,.45)"; ctx.beginPath(); ctx.ellipse(-7, -19, 3.5, 2, -0.5, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+    // dơi tự vẽ, vỗ cánh
+    function drawBat(b) {
+      const f = Math.sin(t * 16 + b.ph);                                       // -1..1 nhịp vỗ cánh
+      ctx.save(); ctx.translate(b.x + 14, b.y + 10); ctx.scale(b.dir < 0 ? -1 : 1, 1);
+      ctx.fillStyle = "#5a3570"; ctx.strokeStyle = "#3a1f4a"; ctx.lineWidth = 1; ctx.lineJoin = "round";
+      for (const d of [-1, 1]) {
+        const ty = -4 - f * 10, my = -6 - f * 6;
+        ctx.beginPath(); ctx.moveTo(d * 4, -3);
+        ctx.quadraticCurveTo(d * 10, my - 4, d * 19, ty);
+        ctx.quadraticCurveTo(d * 17, ty + 6, d * 15, ty + 8 + f * 2);
+        ctx.quadraticCurveTo(d * 12, my + 6, d * 9, my + 9 + f);
+        ctx.quadraticCurveTo(d * 7, 1, d * 4, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = "#6d4588"; ctx.beginPath(); ctx.ellipse(0, 0, 6, 7, 0, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-5, -4); ctx.lineTo(-4, -11); ctx.lineTo(-1, -6); ctx.moveTo(5, -4); ctx.lineTo(4, -11); ctx.lineTo(1, -6); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(0.5, -1.5, 1.9, 0, 7); ctx.arc(4, -1.5, 1.9, 0, 7); ctx.fill();
+      ctx.fillStyle = "#ff4f8a"; ctx.beginPath(); ctx.arc(1, -1.3, 1, 0, 7); ctx.arc(4.5, -1.3, 1, 0, 7); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.fillRect(1.5, 3, 1, 2); ctx.fillRect(3.5, 3, 1, 2);   // răng nanh
+      ctx.restore();
+    }
+    // cờ lưu điểm: cán có núm vàng, lá cờ bay phấp phới; tới rồi thì cờ hồng có tim
+    function drawFlag(f) {
+      const on = checkpoint >= f.x, top = f.y - 52, x = f.x;
+      ctx.fillStyle = "rgba(120,40,70,.18)"; ctx.beginPath(); ctx.ellipse(x + 1, f.y, 7, 2.5, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = "#8a6a7a"; ctx.fillRect(x - 1, top, 3, f.y - top);
+      ctx.fillStyle = "#ffd447"; ctx.beginPath(); ctx.arc(x + 0.5, top - 1, 3.2, 0, 7); ctx.fill();
+      const w = Math.sin(t * 5 + x) * 2.5, w2 = Math.sin(t * 5 + x + 1.4) * 2.5;
+      ctx.fillStyle = on ? "#ff5c95" : "#f3e8ee"; ctx.strokeStyle = on ? "#d63c78" : "#cbb3c0"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x + 2, top + 2);
+      ctx.quadraticCurveTo(x + 12, top + w, x + 26, top + 8 + w2);
+      ctx.quadraticCurveTo(x + 13, top + 12 + w, x + 26, top + 18 + w2);
+      ctx.quadraticCurveTo(x + 12, top + 20 + w, x + 2, top + 22);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (on) {
+        const hx = x + 11, hy = top + 11 + w * 0.6;
+        ctx.fillStyle = "#fff"; ctx.beginPath();
+        ctx.moveTo(hx, hy + 4); ctx.bezierCurveTo(hx - 6, hy, hx - 3, hy - 5, hx, hy - 2); ctx.bezierCurveTo(hx + 3, hy - 5, hx + 6, hy, hx, hy + 4); ctx.fill();
+      }
+    }
+
     function drawBlock(b) {
       const y = b.y - (b.bump > 0 ? Math.sin((b.bump / 0.15) * Math.PI) * 6 : 0);
       if (b.used) { ctx.fillStyle = "#c9a1ae"; rr(b.x, y, b.w, b.h, 4); ctx.fillStyle = "#b38895"; ctx.fillRect(b.x + 4, y + 4, b.w - 8, b.h - 8); return; }
@@ -707,7 +823,7 @@ Scenes.push({
       for (const d of deco) if (d.x > camX - 40 && d.x < camX + vw + 40) drawDeco(d);
       if (vis(120)) sign(120, "Lâu đài ➜➜➜");
       if (vis(3540)) sign(3540, "Cầu mây ☁️");
-      if (vis(CASTLE_X + 70)) sign(CASTLE_X + 70, "Coi chừng rồng 🐉");
+      if (vis(CASTLE_X + 112)) sign(CASTLE_X + 112, "Coi chừng rồng 🐉");
 
       // tháp nhốt hoàng tử
       ctx.fillStyle = "#c46a98"; ctx.fillRect(tower.x, tower.y, tower.w, tower.h);
@@ -715,6 +831,7 @@ Scenes.push({
       ctx.fillStyle = "#e0457f"; ctx.beginPath();
       ctx.moveTo(tower.x + 50, tower.y - 16); ctx.lineTo(tower.x + 80, tower.y - 76); ctx.lineTo(tower.x + 110, tower.y - 16); ctx.fill();
 
+      for (const [a, b] of gaps) if (b > camX - 20 && a < camX + vw + 20) drawGap(a, b);
       for (const s of solids) if (s.x + s.w > camX - 20 && s.x < camX + vw + 20) drawSolid(s);
       for (const m of movers) cloud(m.x, m.y - 4, m.w, m.h + 4);
       for (const b of blocks) if (b.x > camX - 40 && b.x < camX + vw + 40) drawBlock(b);
@@ -722,7 +839,7 @@ Scenes.push({
         ctx.fillStyle = "#3a2238"; ctx.fillRect(gate.x, gate.y, gate.w, gate.h);
         ctx.fillStyle = "#6c4a6a"; for (let y = 10; y < GROUND; y += 24) ctx.fillRect(gate.x, y, gate.w, 4);
       }
-      for (let i = 1; i < flags.length; i++) { const f = flags[i]; if (vis(f.x)) emoji(checkpoint >= f.x ? "🚩" : "🏳️", f.x + 9, f.y + 4, 26); }   // cán cờ nằm bên trái hình: dời để cán cắm đúng f.x, chạm đất
+      for (let i = 1; i < flags.length; i++) { const f = flags[i]; if (vis(f.x)) drawFlag(f); }
       for (const h of hearts) if (!h.got && vis(h.x)) emoji("💗", h.x, h.y + 10 + Math.sin(t * 4 + h.x) * 3, 20);
       for (const s of stars) {
         const cx = s.x + 10, cy = s.y + 10;
@@ -731,8 +848,8 @@ Scenes.push({
         ctx.fillStyle = "#6b3f26"; ctx.fillRect(cx - 3, cy - 2, 1.5, 3); ctx.fillRect(cx + 1.5, cy - 2, 1.5, 3);
       }
       for (const r of roses) if (vis(r.x)) emoji("🌵", r.x + r.w / 2, r.y + r.h + 3, 28);
-      for (const s of snails) if (!s.dead && vis(s.x)) emoji("🐌", s.x + 15, s.y + s.h + 2, 30, s.dir > 0);
-      for (const b of bats) if (!b.dead && vis(b.x)) emoji("🦇", b.x + 14, b.y + b.h + 4, 28, b.dir > 0);
+      for (const s of snails) if (!s.dead && vis(s.x)) drawSnail(s);
+      for (const b of bats) if (!b.dead && vis(b.x)) drawBat(b);
 
       // hoàng tử + lồng
       const princeState = won ? "cheer" : boss.dead ? "wave" : "idle";
@@ -777,6 +894,9 @@ Scenes.push({
       removeEventListener("keydown", onKey);
       removeEventListener("keyup", onKey);
       removeEventListener("blur", releaseAll);
+      removeEventListener("pointermove", padMove);
+      removeEventListener("pointerup", padUp);
+      removeEventListener("pointercancel", padUp);
       document.removeEventListener("visibilitychange", onVis);
       removeEventListener("resize", resize);
     }

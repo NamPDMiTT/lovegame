@@ -211,16 +211,17 @@ p.hint { font-size: 15px; opacity: .8; }
 /* ---------- rescue (platformer) ---------- */
 .rescue-wrap { background: #fff4f8; }
 .pad { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 12px; pointer-events: none; }
-.pad div { display: flex; gap: 10px; }
+.pad div { display: flex; gap: 30px; }            /* hai nút cùng bên cách xa nhau: khỏi bấm nhầm */
 .pad button {
-  pointer-events: auto; width: 58px; height: 58px; border-radius: 50%; border: none;
-  background: rgba(255,255,255,.75); color: var(--pink-dark); font-size: 24px; font-weight: 700;
+  pointer-events: auto; width: 76px; height: 76px; border-radius: 50%; border: none; padding: 0;
+  background: rgba(255,255,255,.75); color: var(--pink-dark); font-size: 30px; font-weight: 700; line-height: 1;
   box-shadow: 0 4px 12px rgba(224,69,127,.3); touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; transition: transform .08s, background .08s;
 }
-.pad button.jump { width: 70px; height: 70px; font-size: 28px; }
-.pad button.fire { width: 58px; height: 58px; font-size: 24px; }
+.pad button.jump, .pad button.fire { width: 76px; height: 76px; font-size: 30px; }
 .pad div { align-items: flex-end; }
-.pad button.down { background: var(--pink); color: #fff; transform: scale(.94); }
+.pad button.down { background: var(--pink); color: #fff; transform: scale(.92); }
+.rescue-wrap, .rescue-wrap canvas { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 @media (hover: hover) and (pointer: fine) { .pad { display: none; } }
 
 /* ---------- nhắc xoay ngang ---------- */
@@ -292,8 +293,8 @@ p.hint { font-size: 15px; opacity: .8; }
   .letter p:first-child { font-size: 22px; }
   .final-photo { width: min(40vh, 200px); }
   .ask-zone { gap: 16px; }
-  .pad button { width: 50px; height: 50px; }
-  .pad button.jump { width: 60px; height: 60px; }
+  .pad div { gap: 24px; }
+  .pad button, .pad button.jump, .pad button.fire { width: 66px; height: 66px; font-size: 26px; }
 }
 
 /* nhân vật vẽ tay ở màn 5 */
