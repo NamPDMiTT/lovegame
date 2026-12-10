@@ -1,7 +1,7 @@
 window.Scenes = window.Scenes || [];
 
 // Màn platformer dài: công chúa Mỳ Cay vượt Đồng cỏ hoa → Cầu mây → Lâu đài,
-// ăn ⭐ để bắn cầu lửa tim, hạ trùm "Rồng Ghen Tuông" rồi giải cứu hoàng tử Nam Song.
+// ăn ⭐ để bắn cầu lửa tim, hạ trùm "Rồng Chia Ly" rồi giải cứu hoàng tử Nam Song.
 Scenes.push({
   name: "rescue",
   landscape: true,
@@ -10,11 +10,11 @@ Scenes.push({
     const R = cfg.rescue;
     root.innerHTML = `
       <h2>Màn 5: Giải cứu hoàng tử</h2>
-      <div class="catch-hud"><span class="hpv">❤️❤️❤️</span><span>💗 <b class="hp">0</b></span><span class="pw">🔥 chưa có</span></div>
+      <div class="catch-hud"><span class="hpv">❤️❤️❤️</span><span>💗 <b class="hp">0</b></span><span class="pw off">🔥 chưa có</span></div>
       <div class="rescue-wrap catch-wrap"><canvas></canvas>
         <div class="pad">
           <div><button data-k="left">◀</button><button data-k="right">▶</button></div>
-          <div><button data-k="fire" class="fire">🔥</button><button data-k="jump" class="jump">▲</button></div>
+          <div><button data-k="fire" class="fire off" aria-disabled="true">🔥</button><button data-k="jump" class="jump">▲</button></div>
         </div>
       </div>`;
     const wrap = root.querySelector(".rescue-wrap");
@@ -23,66 +23,67 @@ Scenes.push({
     const hpEl = root.querySelector(".hp");
     const hpvEl = root.querySelector(".hpv");
     const pwEl = root.querySelector(".pw");
+    const fireBtn = root.querySelector('[data-k="fire"]');
 
     // =====================================================================
     //  BẢN ĐỒ (đơn vị thế giới: mặt đất y = 320, khung nhìn cao 360)
     // =====================================================================
-    const WORLD_W = 6900, VIEW_H = 360, GROUND = 320;
-    const CASTLE_X = 4850, ARENA_X = 5900, ARENA_END = 6900;
+    const WORLD_W = 7200, VIEW_H = 360, GROUND = 320;
+    const CASTLE_X = 5150, ARENA_X = 6200, ARENA_END = 7200;
     const box = ([x, y, w, h]) => ({ x, y, w, h });
     const solids = [
       // khu 1: Đồng cỏ hoa
-      [0, GROUND, 700, 60], [790, GROUND, 610, 60], [1500, GROUND, 600, 60], [2190, GROUND, 1110, 60],
-      [300, 240, 120, 16], [480, 180, 100, 16], [900, 240, 100, 16], [1050, 190, 100, 16], [1200, 240, 90, 16],
-      [1600, 250, 80, 16], [1720, 200, 80, 16], [1840, 150, 80, 16],
-      [2300, 240, 100, 16], [2450, 180, 100, 16], [2600, 130, 100, 16],
+      [0, GROUND, 1000, 60], [1090, GROUND, 610, 60], [1800, GROUND, 600, 60], [2490, GROUND, 1110, 60],
+      [300, 240, 120, 16], [480, 180, 100, 16], [1200, 240, 100, 16], [1350, 190, 100, 16], [1500, 240, 90, 16],
+      [1900, 250, 80, 16], [2020, 200, 80, 16], [2140, 150, 80, 16],
+      [2600, 240, 100, 16], [2750, 180, 100, 16], [2900, 130, 100, 16],
       // khu 2: Cầu mây
-      [3640, GROUND, 320, 60], [3720, 240, 80, 16], [3850, 190, 80, 16],
-      [4300, 262, 60, 16], [4400, GROUND, 450, 60], [4600, 230, 90, 16],
+      [3940, GROUND, 320, 60], [4020, 240, 80, 16], [4150, 190, 80, 16],
+      [4600, 262, 60, 16], [4700, GROUND, 450, 60], [4900, 230, 90, 16],
       // khu 3: Lâu đài
-      [CASTLE_X, GROUND, 300, 60], [5250, GROUND, 250, 60], [5300, 230, 70, 16], [5530, 250, 60, 16],
+      [CASTLE_X, GROUND, 300, 60], [5550, GROUND, 250, 60], [5600, 230, 70, 16], [5830, 250, 60, 16],
       // khu 4: phòng trùm
-      [5620, GROUND, ARENA_END - 5620, 60]
+      [5920, GROUND, ARENA_END - 5920, 60]
     ].map(box);
-    const gifts = [[560, 280], [1950, 280]].map(([x, y]) => ({ x, y, w: 40, h: GROUND - y, gift: true }));
+    const gifts = [[560, 280], [2180, 280], [5740, 280]].map(([x, y]) => ({ x, y, w: 40, h: GROUND - y, gift: true }));
     solids.push(...gifts);
-    const pits = [[5150, 5250], [5500, 5620]];                    // hố siro trong lâu đài
+    const pits = [[5450, 5550], [5800, 5920]];                    // hố siro trong lâu đài
 
     // hộp quà: húc từ dưới lên để lấy 💗 hoặc ⭐
     const blocks = [
-      [150, 200, "heart"], [178, 200, "star"], [1080, 90, "heart"], [1330, 200, "heart"],
-      [2210, 190, "star"], [2615, 40, "heart"], [3060, 200, "heart"], [3088, 200, "heart"],
-      [3760, 130, "heart"], [4480, 200, "star"], [4980, 200, "heart"], [5390, 140, "heart"],
-      [5760, 200, "star", true], [6000, 180, "star", true]
+      [150, 200, "heart"], [178, 200, "star"], [1380, 90, "heart"], [1630, 200, "heart"],
+      [2510, 190, "star"], [2915, 40, "heart"], [3360, 200, "heart"], [3388, 200, "heart"],
+      [4060, 130, "heart"], [4780, 200, "star"], [5280, 200, "heart"], [5690, 140, "heart"],
+      [6060, 200, "star", true], [6300, 180, "star", true]
     ].map(([x, y, item, refill]) => ({ x, y, w: 28, h: 28, item, refill: !!refill, used: false, bump: 0, cd: 0, block: true }));
 
     // bục mây di chuyển (chỉ đứng được từ phía trên)
     const movers = [
-      { ax: 3320, ay: 290, bx: 3540, by: 290, w: 90, period: 3.4, ph: 0 },
-      { ax: 4010, ay: 290, bx: 4010, by: 180, w: 80, period: 3, ph: 0 },
-      { ax: 4170, ay: 180, bx: 4170, by: 290, w: 80, period: 3, ph: 0 }
+      { ax: 3620, ay: 290, bx: 3840, by: 290, w: 90, period: 3.4, ph: 0 },
+      { ax: 4310, ay: 290, bx: 4310, by: 180, w: 80, period: 3, ph: 0 },
+      { ax: 4470, ay: 180, bx: 4470, by: 290, w: 80, period: 3, ph: 0 }
     ].map(m => ({ ...m, x: m.ax, y: m.ay, h: 14, dx: 0, dy: 0 }));
 
-    const cage = { x: 6760, y: GROUND - 72, w: 72, h: 72, open: false, locked: true };
-    const tower = { x: 6720, y: 60, w: 160, h: GROUND - 60 };
+    const cage = { x: 7060, y: GROUND - 72, w: 72, h: 72, open: false, locked: true };
+    const tower = { x: 7020, y: 60, w: 160, h: GROUND - 60 };
     const gate = { x: ARENA_X - 20, y: 0, w: 20, h: GROUND, closed: false };
-    const flags = [40, 800, 1500, 2200, 3250, 3660, 4420, CASTLE_X + 30, 5640, 5960].map(x => ({ x, y: GROUND }));
-    const hearts = [[360, 210], [530, 150], [640, 290], [950, 210], [1100, 160], [1250, 210], [1640, 220],
-      [1760, 170], [1880, 120], [2350, 210], [2500, 150], [2650, 100], [2800, 290], [2900, 290], [3000, 290],
-      [3420, 250], [3480, 250], [3760, 210], [3890, 160], [4050, 150], [4210, 150], [4330, 230], [4645, 200],
-      [4700, 290], [4760, 290], [5000, 290], [5200, 240], [5335, 200], [5560, 220], [5700, 290], [5800, 290]
+    const flags = [40, 1100, 1800, 2500, 3550, 3960, 4720, CASTLE_X + 30, 5940, 6260].map(x => ({ x, y: GROUND }));
+    const hearts = [[360, 210], [530, 150], [940, 290], [1250, 210], [1400, 160], [1550, 210], [1940, 220],
+      [2060, 170], [2180, 120], [2650, 210], [2800, 150], [2950, 100], [3100, 290], [3200, 290], [3300, 290],
+      [3720, 250], [3780, 250], [4060, 210], [4190, 160], [4350, 150], [4510, 150], [4630, 230], [4945, 200],
+      [5000, 290], [5060, 290], [5300, 290], [5500, 240], [5635, 200], [5860, 220], [6000, 290], [6100, 290]
     ].map(([x, y]) => ({ x, y, got: false }));
-    const snails = [[1000, 800, 1390], [1700, 1510, 1940], [2400, 2200, 2700], [2750, 2710, 2900],
-      [3800, 3650, 3950], [4500, 4410, 4590], [5400, 5260, 5490], [5100, 4900, 5140]]
+    const snails = [[850, 640, 980], [1300, 1100, 1690], [2000, 1810, 2160], [2700, 2500, 3000], [3050, 3010, 3200],
+      [4100, 3950, 4250], [4800, 4710, 4890], [5650, 5560, 5730], [5400, 5200, 5440]]
       .map(([x, a, b]) => ({ x, y: GROUND - 26, w: 30, h: 26, a, b, dir: -1, dead: 0 }));
-    const bats = [[3850, 150, 3700, 3950], [4550, 170, 4420, 4800], [4750, 140, 4600, 4840],
-      [5080, 170, 4900, 5240], [5700, 180, 5630, 5860]]
+    const bats = [[4150, 150, 4000, 4250], [4850, 170, 4720, 5100], [5050, 140, 4900, 5140],
+      [5380, 170, 5200, 5540], [6000, 180, 5930, 6160]]
       .map(([x, y0, a, b], i) => ({ x, y: y0, y0, a, b, w: 28, h: 20, dir: -1, dead: 0, ph: i * 1.3 }));
-    const roses = [2050, 3900, 4800, 5060, 5320, 5450, 5850].map(x => ({ x, y: GROUND - 24, w: 22, h: 24 }));   // xương rồng
+    const roses = [2290, 3240, 4200, 5100, 5360, 5620, 6150].map(x => ({ x, y: GROUND - 24, w: 22, h: 24 }));   // xương rồng
 
     // trang trí khu đồng cỏ (cố định)
     const deco = [];
-    for (let x = 60, i = 0; x < 3250; x += 70 + ((i * 37) % 60), i++) deco.push({ x, kind: i % 5 === 0 ? "tree" : i % 3 === 0 ? "bush" : "flower", c: i % 4 });
+    for (let x = 60, i = 0; x < 3550; x += 70 + ((i * 37) % 60), i++) deco.push({ x, kind: i % 5 === 0 ? "tree" : i % 3 === 0 ? "bush" : "flower", c: i % 4 });
 
     // =====================================================================
     //  NGƯỜI CHƠI + TRẠNG THÁI
@@ -91,10 +92,10 @@ Scenes.push({
     let checkpoint = 40, collected = 0, won = false, playing = false, raf, lastT = 0, shake = 0;
     const input = { left: false, right: false, jump: false, fire: false };
     const pfire = [], bfire = [], stars = [];
-    const boss = { x: 6480, y: GROUND - 78, w: 84, h: 78, vx: 0, vy: 0, hp: 20, max: 20, dir: -1, active: false, dead: false, gone: false,
+    const boss = { x: 6780, y: GROUND - 78, w: 84, h: 78, vx: 0, vy: 0, hp: 20, max: 20, dir: -1, active: false, dead: false, gone: false,
       timer: 2, act: 0, mouth: 0, flash: 0, onGround: true, warned: false, deadT: 0, rot: 0 };
     // lối tắt để thử từng khu: #man5-may, #man5-laudai, #man5-trum
-    const jump = { may: 3250, laudai: CASTLE_X + 30, trum: 5960 }[((typeof location !== "undefined" && location.hash) || "").split("-")[1]];
+    const jump = { may: 3550, laudai: CASTLE_X + 30, trum: 6260 }[((typeof location !== "undefined" && location.hash) || "").split("-")[1]];
     if (jump) { checkpoint = jump; P.x = jump; }
     const S = { P, boss, cage, gate, snails, bats, roses, blocks, movers, stars, pfire, bfire, solids, input, pits, flags, walls, shoot, get time() { return t; }, get won() { return won; } };
     this.state = S;                                               // dùng cho kiểm thử tự động
@@ -136,6 +137,8 @@ Scenes.push({
     function hud() {
       hpvEl.textContent = "❤️".repeat(Math.max(0, P.hp)) + "🤍".repeat(3 - Math.max(0, P.hp));
       pwEl.textContent = P.powered ? "🔥 bắn được!" : "🔥 chưa có";
+      pwEl.classList.toggle("off", !P.powered);
+      if (fireBtn) { fireBtn.classList.toggle("off", !P.powered); fireBtn.setAttribute("aria-disabled", String(!P.powered)); }
       hpEl.textContent = collected;
     }
     let lastToast = "", lastToastT = -9;
@@ -144,7 +147,7 @@ Scenes.push({
     function respawn(msg) {
       P.x = checkpoint; P.y = GROUND - 80; P.vx = P.vy = 0; P.inv = 1.5; P.hp = 3; P.powered = false; P.ride = null;
       pfire.length = 0; bfire.length = 0;
-      if (boss.active && !boss.dead) { boss.x = 6480; boss.y = GROUND - boss.h; boss.vx = boss.vy = 0; boss.timer = 2.5; }
+      if (boss.active && !boss.dead) { boss.x = 6780; boss.y = GROUND - boss.h; boss.vx = boss.vy = 0; boss.timer = 2.5; }
       hud(); say(msg);
     }
     function hurt(fromX) {
@@ -172,7 +175,7 @@ Scenes.push({
     }
     function startBoss() {
       boss.active = true; gate.closed = true; boss.timer = 2.2;
-      say("🐉 Rồng Ghen Tuông xuất hiện! Bắn cầu lửa vào nó nha!");
+      say("🐉 Rồng Chia Ly xuất hiện! Bắn cầu lửa vào nó nha!");
     }
     function damageBoss(n) {
       if (boss.dead || boss.flash > 0) return;
@@ -181,7 +184,7 @@ Scenes.push({
       if (boss.hp <= 0) {
         boss.dead = true; boss.vy = -380; boss.deadT = 0; bfire.length = 0; gate.closed = false; cage.locked = false; shake = 0.6;
         FX.heartRain(25);
-        say("Hạ được Rồng Ghen Tuông rồi! 🎉 Mau tới cứu hoàng tử");
+        say("Hạ được Rồng Chia Ly rồi! 🎉 Mau tới cứu hoàng tử");
       }
     }
 
@@ -297,14 +300,14 @@ Scenes.push({
       hud();
 
       // trùm cuối
-      if (!boss.active && !boss.dead && P.x > 6020) startBoss();
+      if (!boss.active && !boss.dead && P.x > 6320) startBoss();
       if (boss.active) bossStep(dt);
 
       // tới lồng
       const near = { x: cage.x - 6, y: cage.y, w: cage.w + 12, h: cage.h };
       if (!won && hit(P, near)) {
         if (boss.dead) win();
-        else say("Lồng bị Rồng Ghen Tuông khoá rồi! Hạ nó trước đã 🐉");
+        else say("Lồng bị Rồng Chia Ly khoá rồi! Hạ nó trước đã 🐉");
       }
     }
 
@@ -342,7 +345,7 @@ Scenes.push({
       if (B.onGround && B.timer < 0.3 && B.vx && B.act % 4 === 2) B.vx = 0;
       B.vy = Math.min(B.vy + 1500 * dt, 900);
       B.x += B.vx * dt; B.y += B.vy * dt;
-      B.x = Math.max(6120, Math.min(6640 - B.w, B.x));
+      B.x = Math.max(6420, Math.min(6940 - B.w, B.x));
       if (B.y + B.h >= GROUND) {
         if (!B.onGround && B.vy > 200) { shake = 0.35; B.vx = 0; }
         B.y = GROUND - B.h; B.vy = 0; B.onGround = true;
@@ -433,8 +436,8 @@ Scenes.push({
           ctx.beginPath(); ctx.ellipse(x + 60, y, 46, 16, 0, 0, 7); ctx.ellipse(x + 90, y - 8, 30, 16, 0, 0, 7); ctx.fill();
         }
         // cầu vồng ở khu cầu mây
-        if (camX > 2400 && camX < 5200) {
-          const cx = (4000 - camX) * 0.5 + vw * 0.5;
+        if (camX > 2700 && camX < 5500) {
+          const cx = (4300 - camX) * 0.5 + vw * 0.5;
           ctx.lineWidth = 8;
           ["#ffadc6", "#ffd59e", "#fff3a6", "#c3f0c8", "#b8dcff", "#d9c2ff"].forEach((col, i) => {
             ctx.strokeStyle = col; ctx.globalAlpha = (1 - castle) * 0.5;
@@ -510,7 +513,7 @@ Scenes.push({
         return;
       }
       const inCastle = s.x >= CASTLE_X - 1;
-      const inSky = !inCastle && s.x >= 3200 && s.y < GROUND;
+      const inSky = !inCastle && s.x >= 3500 && s.y < GROUND;
       if (inSky) return cloud(s.x, s.y - 4, s.w, s.h + 4);
       if (inCastle) {
         ctx.fillStyle = "#a8577f"; ctx.fillRect(s.x, s.y, s.w, s.h);
@@ -645,7 +648,7 @@ Scenes.push({
       const bw = Math.min(260, W * 0.5), x = (W - bw) / 2, y = 10;
       ctx.fillStyle = "rgba(40,10,40,.55)"; rr(x - 8, y - 4, bw + 16, 30, 10);
       ctx.fillStyle = "#fff"; ctx.font = "bold 11px Quicksand, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
-      ctx.fillText("🐉 Rồng Ghen Tuông", W / 2, y - 1);
+      ctx.fillText("🐉 Rồng Chia Ly", W / 2, y - 1);
       ctx.fillStyle = "#3a1a3a"; rr(x, y + 14, bw, 8, 4);
       ctx.fillStyle = boss.hp <= boss.max / 2 ? "#ff4f86" : "#b47cff"; rr(x, y + 14, bw * Math.max(0, boss.hp) / boss.max, 8, 4);
     }
@@ -663,7 +666,7 @@ Scenes.push({
       drawCastleInterior(vw);
       for (const d of deco) if (d.x > camX - 40 && d.x < camX + vw + 40) drawDeco(d);
       sign(120, "Lâu đài ➜➜➜");
-      sign(3240, "Cầu mây ☁️");
+      sign(3540, "Cầu mây ☁️");
       sign(CASTLE_X + 70, "Coi chừng rồng 🐉");
 
       // tháp nhốt hoàng tử
@@ -756,7 +759,7 @@ Scenes.push({
     // màn hình hướng dẫn
     const ov = Utils.el("div", "overlay", `<div class="char-row">${Characters.portrait("mycay", 80, "run")}<span>➜ 🏰 🐉</span>${Characters.portrait("namsong", 80, "wave", -1)}</div>
       <p>${Utils.t(R.intro)}</p>
-      <p class="hint">◀ ▶ chạy · ▲ nhảy · 🔥 bắn (máy tính: mũi tên, Space, phím X)<br>Húc hộp quà ❓ để lấy ⭐ → váy đen + bắn cầu lửa hạ Rồng Ghen Tuông · né 🌵</p>`);
+      <p class="hint">◀ ▶ chạy · ▲ nhảy · 🔥 bắn (máy tính: mũi tên, Space, phím X)<br>Húc hộp quà ❓ để lấy ⭐ → váy đen + bắn cầu lửa hạ Rồng Chia Ly · né 🌵</p>`);
     const sb = Utils.el("button", "btn pulse", "Lên đường! 👑");
     sb.onclick = () => { ov.remove(); playing = true; };
     ov.appendChild(sb);

@@ -298,3 +298,28 @@ p.hint { font-size: 15px; opacity: .8; }
 #install-tip .card { background: var(--cream); border-radius: var(--radius); padding: 22px; max-width: 360px; text-align: center;
   box-shadow: 0 10px 30px rgba(224,69,127,.3); }
 #install-tip p { margin: 10px 0 16px; line-height: 1.5; }
+
+/* ---------- icon SVG ---------- */
+.ic { width: 1.15em; height: 1.15em; display: block; flex: none; }
+.icon-btn { display: flex; align-items: center; justify-content: center; color: var(--pink-dark); font-size: 20px;
+  transition: transform .15s, background .2s, color .2s; }
+.icon-btn:hover { background: #fff; transform: translateY(-1px); }
+.icon-btn:active { transform: scale(.92); }
+#music-btn.on { color: #fff; background: linear-gradient(135deg, var(--pink), var(--pink-dark)); }
+#music-btn.on .ic path:nth-child(n+2) { animation: wave 1.6s ease-in-out infinite; }
+#music-btn.on .ic path:nth-child(3) { animation-delay: .25s; }
+@keyframes wave { 50% { opacity: .35; } }
+#install-btn { animation: nudge 2.4s ease-in-out infinite; }
+@keyframes nudge { 0%, 80%, 100% { transform: none; } 86% { transform: translateY(-3px); } 92% { transform: translateY(1px); } }
+.btn-ic { display: inline-flex; align-items: center; gap: 8px; }
+.btn-ic .ic { width: 20px; height: 20px; }
+.btn-ic:hover .ic { animation: spin .6s ease; }
+@keyframes spin { from { transform: rotate(0); } to { transform: rotate(-360deg); } }
+
+/* cầu lửa: mờ khi chưa ăn sao */
+.pad button.fire { transition: opacity .25s, filter .25s, transform .15s; }
+.pad button.fire.off { opacity: .4; filter: grayscale(1); box-shadow: none; }
+.pad button.fire:not(.off) { box-shadow: 0 0 0 3px #ffcf40, 0 4px 14px rgba(255,140,40,.55); animation: firePulse 1.2s ease-in-out infinite; }
+@keyframes firePulse { 50% { box-shadow: 0 0 0 5px rgba(255,207,64,.6), 0 4px 18px rgba(255,140,40,.7); } }
+.catch-hud .pw { transition: opacity .25s, filter .25s; }
+.catch-hud .pw.off { opacity: .45; filter: grayscale(1); }

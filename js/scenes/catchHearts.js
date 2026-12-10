@@ -132,7 +132,7 @@ Scenes.push({
         FX.confetti(80);
       } else {
         ov.innerHTML = `<h2>Hụt mất rồi 😝</h2><p>Mới hứng được ${score}/${GOAL} thôi, thử lại nha!</p>`;
-        const b = Utils.el("button", "btn", "Chơi lại 🔁");
+        const b = Utils.el("button", "btn btn-ic", Icons.replay + "<span>Chơi lại</span>");
         b.onclick = start;
         ov.appendChild(b);
       }

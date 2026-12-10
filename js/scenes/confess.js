@@ -77,8 +77,8 @@ Scenes.push({
         <h1>${Utils.t(cfg.finalMessage)}</h1>
         ${cfg.finalSub ? `<p class="hint">${Utils.t(cfg.finalSub)}</p>` : ""}
         <div class="ask-btns" style="flex-wrap:wrap">
-          <button class="btn ghost replay">Xem lại pháo hoa 🎆</button>
-          <button class="btn ghost restart">Chơi lại từ đầu 🔁</button>
+          <button class="btn ghost btn-ic replay">${Icons.sparkle}<span>Xem lại pháo hoa</span></button>
+          <button class="btn btn-ic restart">${Icons.replay}<span>Chơi lại từ đầu</span></button>
         </div>`;
       root.querySelector(".restart").onclick = () => App.restart();
       const celebrate = () => {

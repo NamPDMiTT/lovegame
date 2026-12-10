@@ -1,6 +1,6 @@
 // Service worker: lưu sẵn toàn bộ game để mở như app và chơi được khi không có mạng.
-// Sửa game xong thì tăng VERSION để máy người chơi tải bản mới.
-const VERSION = "love-v1";
+// Có mạng thì luôn lấy bản mới nhất; mất mạng mới dùng bản đã lưu. Đổi VERSION khi muốn xoá sạch bản lưu cũ.
+const VERSION = "love-v4";
 const FILES = [
   "./", "index.html", "config.js", "manifest.webmanifest", "css/style.css",
   "js/effects.js", "js/main.js", "js/characters.js",
@@ -15,7 +15,7 @@ const FILES = [
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c =>
     // từng file một: thiếu file nào (vd chưa có nhạc) thì bỏ qua, không làm hỏng cả bộ
-    Promise.all(FILES.map(f => c.add(f).catch(() => {})))
+    Promise.all(FILES.map(f => c.add(new Request(f, { cache: "reload" })).catch(() => {})))
   ).then(() => self.skipWaiting()));
 });
 
@@ -39,9 +39,10 @@ self.addEventListener("fetch", e => {
   }
   if (url.origin !== location.origin) return;
   if (req.headers.has("range")) return;                  // nhạc phát theo đoạn: để trình duyệt tự lo
-  // file của game: lấy bản đã lưu trước, không có thì tải mạng rồi lưu lại
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(r => {
+  // file của game: ưu tiên mạng (luôn bản mới), lưu lại bản vừa tải; mất mạng thì dùng bản đã lưu
+  e.respondWith((req.mode === "navigate" ? fetch(req) : fetch(req, { cache: "no-cache" })).then(r => {
     if (r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
     return r;
-  }).catch(() => req.mode === "navigate" ? caches.match("index.html") : undefined)));
+  }).catch(() => caches.match(req, { ignoreSearch: true })
+    .then(hit => hit || (req.mode === "navigate" ? caches.match("index.html") : Response.error()))));
 });

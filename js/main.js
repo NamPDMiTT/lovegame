@@ -48,7 +48,8 @@ const App = (() => {
     }
     updateBtn();
   }
-  function updateBtn() { musicBtn.textContent = musicOn ? "🔊" : "🔇"; }
+  function updateBtn() { musicBtn.innerHTML = musicOn ? Icons.soundOn : Icons.soundOff; musicBtn.classList.toggle("on", musicOn); }
+  updateBtn();
   musicBtn.onclick = () => setMusic(!musicOn);
 
   // ---------- thanh tiến trình ----------
@@ -104,6 +105,8 @@ const App = (() => {
     } catch (e) { /* không hỗ trợ thì thôi */ }
     setTimeout(checkOrientation, 300);
   }
+  const updateFsBtn = () => { fsBtn.innerHTML = document.fullscreenElement ? Icons.shrink : Icons.expand; };
+  updateFsBtn(); document.addEventListener("fullscreenchange", updateFsBtn);
   fsBtn.onclick = () => document.fullscreenElement ? document.exitFullscreen() : goFullscreenLandscape();
   const rotateFs = document.getElementById("rotate-fs");
   if (!canFs) rotateFs.style.display = "none";
@@ -117,6 +120,7 @@ const App = (() => {
   const installTip = document.getElementById("install-tip");
   const standalone = matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || navigator.standalone;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  installBtn.innerHTML = Icons.install;
   let deferredPrompt = null;
   addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredPrompt = e; installBtn.hidden = false; });
   addEventListener("appinstalled", () => { installBtn.hidden = true; deferredPrompt = null; });

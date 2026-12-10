@@ -52,7 +52,7 @@ const CONFIG = {
 
   // Màn 5: platformer giải cứu hoàng tử (nhân vật Nam Song & Mỳ Cay vẽ trong js/characters.js)
   rescue: {
-    intro: "Rồng Ghen Tuông đã bắt hoàng tử Nam Song nhốt trên lâu đài! Công chúa Mỳ Cay hãy vượt đồng cỏ, cầu mây và lâu đài, ăn ⭐ để bắn cầu lửa hạ rồng nhé 💪",
+    intro: "Rồng Chia Ly đã bắt hoàng tử Nam Song nhốt trên lâu đài! Công chúa Mỳ Cay hãy vượt đồng cỏ, cầu mây và lâu đài, ăn ⭐ để bắn cầu lửa hạ rồng nhé 💪",
     winTitle: "Em đã cứu anh rồi! 💖",
     winText: "Cảm ơn công chúa Mỳ Cay. Giờ anh có chuyện quan trọng muốn nói..."
   },

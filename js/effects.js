@@ -100,6 +100,21 @@ const FX = (() => {
 })();
 
 // Trạng thái chung: blocked = true khi điện thoại đang cầm dọc ở màn cần xoay ngang
+// ---------- icon SVG nét tròn, dùng chung (màu theo currentColor) ----------
+const Icons = (() => {
+  const svg = (body, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  const speaker = '<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor" fill-opacity=".18"/>';
+  return {
+    soundOn: svg(speaker + '<path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18.2 6.5a7.5 7.5 0 0 1 0 11"/>'),
+    soundOff: svg(speaker + '<path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
+    expand: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
+    shrink: svg('<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>'),
+    install: svg('<rect x="6" y="2.5" width="12" height="19" rx="3" fill="currentColor" fill-opacity=".12"/><path d="M12 7v7.5M9 11.5l3 3 3-3"/><path d="M10.5 18.5h3"/>'),
+    replay: svg('<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 3.5V8H8"/><path d="M10.5 9.2v5.6l4.4-2.8z" fill="currentColor" stroke-width="1.6"/>'),
+    sparkle: svg('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="currentColor" fill-opacity=".2"/><path d="M19 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>')
+  };
+})();
+
 const GameState = { blocked: false };
 
 // ---------- tiện ích ----------

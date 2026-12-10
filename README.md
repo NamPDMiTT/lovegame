@@ -2,7 +2,7 @@
 
 Game tỏ tình 7 màn: Mở thư → Hứng anh → Đố vui → Hộp kỷ niệm → Ghép hình → Giải cứu hoàng tử → Tỏ tình.
 
-Màn 5 là màn đi cảnh dài 4 khu (Đồng cỏ hoa → Cầu mây → Lâu đài → Phòng trùm): húc hộp quà ❓ lấy ⭐ để bắn cầu lửa (phím X / nút 🔥), hạ trùm Rồng Ghen Tuông rồi cứu hoàng tử. Thử nhanh từng khu: `#man5-may`, `#man5-laudai`, `#man5-trum`.
+Màn 5 là màn đi cảnh dài 4 khu (Đồng cỏ hoa → Cầu mây → Lâu đài → Phòng trùm): húc hộp quà ❓ lấy ⭐ để bắn cầu lửa (phím X / nút 🔥), hạ trùm Rồng Chia Ly rồi cứu hoàng tử. Thử nhanh từng khu: `#man5-may`, `#man5-laudai`, `#man5-trum`.
 
 ## Cá nhân hoá
 Chỉ cần sửa `config.js`: tên, câu đố, chú thích ảnh, bức thư, nhân vật màn platformer.
