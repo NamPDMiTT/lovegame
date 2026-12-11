@@ -71,8 +71,8 @@ const FX = (() => {
   let running = false;
 
   function resize() {
-    canvas.width = innerWidth * DPR;
-    canvas.height = innerHeight * DPR;
+    canvas.width = Math.round(innerWidth * DPR);
+    canvas.height = Math.round(innerHeight * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
   addEventListener("resize", resize);
@@ -81,6 +81,7 @@ const FX = (() => {
   // chạy theo thời gian thật (k = số "khung 60Hz" đã trôi qua): màn 120Hz không bị rơi nhanh gấp đôi
   let lastNow = 0;
   function loop(now) {
+    if (canvas.width !== Math.round(innerWidth * DPR) || canvas.height !== Math.round(innerHeight * DPR)) resize();
     const k = Math.min(3, lastNow ? (now - lastNow) / (1000 / 60) : 1);
     lastNow = now;
     ctx.clearRect(0, 0, innerWidth, innerHeight);

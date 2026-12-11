@@ -80,6 +80,7 @@ Scenes.push({
     function frame(now) {
       if (!playing) return;
       if (!root.isConnected) { playing = false; return; }          // đã rời màn
+      if (Math.abs(wrap.clientWidth - W) > 1 || Math.abs(wrap.clientHeight - H) > 1) onResize();   // khung đổi cỡ không báo resize (iPhone)
       const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
       lastT = now;
       if (GameState.blocked) { raf = requestAnimationFrame(frame); return; }

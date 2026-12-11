@@ -884,6 +884,8 @@ Scenes.push({
 
     function loop(now) {
       if (!root.isConnected) return cleanup();
+      // khung đổi cỡ mà không có sự kiện resize (iPhone: thanh địa chỉ/thanh trạng thái, xoay máy) → đo lại, tránh hình bị kéo giãn
+      if (Math.abs(wrap.clientWidth - W) > 1 || Math.abs(wrap.clientHeight - H) > 1) resize();
       const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
       lastT = now; t += dt; shake = Math.max(0, shake - dt);
       if (playing && !GameState.blocked) { const n = Math.ceil(dt / 0.017); for (let i = 0; i < n; i++) step(dt / n); }
