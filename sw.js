@@ -1,6 +1,6 @@
 // Service worker: lưu sẵn toàn bộ game để mở như app và chơi được khi không có mạng.
 // Có mạng thì luôn lấy bản mới nhất; mất mạng mới dùng bản đã lưu. Đổi VERSION khi muốn xoá sạch bản lưu cũ.
-const VERSION = "love-v10";
+const VERSION = "love-v11";
 const FILES = [
   "./", "index.html", "config.js", "manifest.webmanifest", "css/style.css",
   "js/effects.js", "js/main.js", "js/characters.js",

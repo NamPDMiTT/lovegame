@@ -29,15 +29,18 @@ Scenes.push({
 
     let selected = null;
 
+    // 9 mảnh tạo một lần; chạm chỉ đổi phần ảnh hiển thị (xoá dựng lại cả bảng làm iPhone chớp trắng)
+    const tiles = order.map((_, pos) => {
+      const t = Utils.el("div", "tile");
+      t.style.backgroundImage = `url('${img}')`;
+      t.onclick = () => pick(pos);
+      board.appendChild(t);
+      return t;
+    });
     function render() {
-      board.innerHTML = "";
       order.forEach((piece, pos) => {
-        const t = Utils.el("div", "tile");
-        t.style.backgroundImage = `url('${img}')`;
-        t.style.backgroundPosition = `${(piece % 3) * 50}% ${Math.floor(piece / 3) * 50}%`;
-        if (selected === pos) t.classList.add("sel");
-        t.onclick = () => pick(pos);
-        board.appendChild(t);
+        tiles[pos].style.backgroundPosition = `${(piece % 3) * 50}% ${Math.floor(piece / 3) * 50}%`;
+        tiles[pos].classList.toggle("sel", selected === pos);
       });
     }
 

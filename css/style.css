@@ -14,6 +14,10 @@
 button:focus:not(:focus-visible), canvas:focus { outline: none; }
 
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+/* iPhone (app trên màn hình chính, thanh trạng thái trong suốt): "100%" hụt đúng bằng thanh trạng thái → hở dải trắng dưới đáy.
+   Dùng chiều cao màn hình thật và tô nền hồng cho cả trang để không bao giờ lộ màu trắng. */
+html { background: #ffb0cc linear-gradient(160deg, #ffe3ee 0%, #ffc4d9 50%, #ffb0cc 100%) fixed; }
+@supports (height: 100dvh) { html, body { height: 100dvh; } }
 html { touch-action: manipulation; }   /* chặn chạm đôi phóng to trên iPhone */
 
 body {
@@ -25,7 +29,7 @@ body {
 img { -webkit-user-drag: none; pointer-events: none; }
 
 /* ---------- background hearts ---------- */
-#bg-hearts { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+#bg-hearts { position: fixed; inset: 0; min-height: 100dvh; pointer-events: none; overflow: hidden; z-index: 0; }
 .float-heart {
   position: absolute; bottom: -40px;
   animation: floatUp linear forwards;
@@ -232,9 +236,14 @@ p.hint { font-size: 15px; opacity: .8; }
   background: linear-gradient(160deg, #ffe3ee, #ffb0cc);
 }
 #rotate.show { display: flex; }
-#rotate .phone { font-size: 72px; animation: tilt 2s ease-in-out infinite; }
+#rotate { min-height: 100vh; min-height: 100dvh; }
+#rotate .rot-ic { position: relative; width: 120px; height: 120px; }
+#rotate .rot-ic svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#rotate .rot-phone { animation: tilt 2.4s ease-in-out infinite; filter: drop-shadow(0 6px 10px rgba(224,69,127,.3)); }
+#rotate .rot-arrow { animation: spinHint 2.4s ease-in-out infinite; }
 #rotate p { font-size: 16px; max-width: 280px; }
 @keyframes tilt { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@keyframes spinHint { 0%, 20% { transform: rotate(0); opacity: .5; } 50%, 80% { transform: rotate(-90deg); opacity: 1; } 100% { transform: rotate(0); opacity: .5; } }
 
 /* ---------- mọi màn hình nằm ngang (máy tính, điện thoại xoay ngang): bố cục ngang ---------- */
 @media (orientation: landscape) {
@@ -278,6 +287,9 @@ p.hint { font-size: 15px; opacity: .8; }
   /* ghép tim */
   .puzzle, .solved-photo { width: min(100%, 640px, calc((100vh - 165px) * var(--ar, 1))); }
   @supports (height: 100dvh) { .puzzle, .solved-photo { width: min(100%, 640px, calc((100dvh - 165px) * var(--ar, 1))); } }
+  /* ghép xong: ảnh nhỏ lại để chừa chỗ cho nút, không bị cắt chữ */
+  .solved-photo { width: min(100%, 640px, calc((100vh - 235px) * var(--ar, 1))); }
+  @supports (height: 100dvh) { .solved-photo { width: min(100%, 640px, calc((100dvh - 235px) * var(--ar, 1))); } }
   /* màn hứng tim & giải cứu: bỏ tiêu đề để khung chơi rộng nhất */
   .compact > h2, .compact > p.hint { display: none; }
   .compact { padding-top: 0; }
@@ -336,6 +348,8 @@ p.hint { font-size: 15px; opacity: .8; }
 .catch-hud .pw.off { opacity: .45; filter: grayscale(1); }
 
 .puzzle { touch-action: manipulation; }
+.puzzle .tile { -webkit-backface-visibility: hidden; backface-visibility: hidden; -webkit-tap-highlight-color: transparent; }
+.slot .btn { margin-top: 10px; }
 
 /* điện thoại */
 .scene { overscroll-behavior: contain; }
