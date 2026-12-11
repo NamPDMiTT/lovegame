@@ -83,7 +83,7 @@ Scenes.push({
       if (Math.abs(wrap.clientWidth - W) > 1 || Math.abs(wrap.clientHeight - H) > 1) onResize();   // khung đổi cỡ không báo resize (iPhone)
       const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
       lastT = now;
-      if (GameState.blocked) { raf = requestAnimationFrame(frame); return; }
+      if (GameState.blocked || GameState.menuOpen) { raf = requestAnimationFrame(frame); return; }   // cầm dọc hoặc đang mở menu chọn màn: tạm dừng
       // đồng hồ chạy theo khung hình: ẩn tab / máy yếu thì thời gian cũng dừng/chậm theo, không bị thua oan
       clock += dt;
       const tl = Math.max(0, SECONDS - Math.floor(clock));

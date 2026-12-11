@@ -163,6 +163,7 @@ const Icons = (() => {
     shrink: svg('<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>'),
     install: svg('<rect x="6" y="2.5" width="12" height="19" rx="3" fill="currentColor" fill-opacity=".12"/><path d="M12 7v7.5M9 11.5l3 3 3-3"/><path d="M10.5 18.5h3"/>'),
     replay: svg('<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 3.5V8H8"/><path d="M10.5 9.2v5.6l4.4-2.8z" fill="currentColor" stroke-width="1.6"/>'),
+    levels: svg('<rect x="3.5" y="4" width="4" height="4" rx="1.2" fill="currentColor" fill-opacity=".25"/><rect x="3.5" y="10" width="4" height="4" rx="1.2" fill="currentColor" fill-opacity=".25"/><rect x="3.5" y="16" width="4" height="4" rx="1.2" fill="currentColor" fill-opacity=".25"/><path d="M11 6h9.5M11 12h9.5M11 18h9.5"/>'),
     sparkle: svg('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="currentColor" fill-opacity=".2"/><path d="M19 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>')
   };
 })();

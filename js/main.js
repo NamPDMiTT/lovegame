@@ -141,6 +141,43 @@ const App = (() => {
   };
   document.getElementById("install-tip-ok").onclick = () => { installTip.hidden = true; };
 
+  // ---------- menu chọn màn (cạnh nút loa): nhảy tới bất kỳ phần nào, kể cả phần không phải màn chơi ----------
+  const LEVELS = {
+    intro:       ["💌", "Mở đầu", "Phong thư nhỏ"],
+    catchHearts: ["🧺", (CONFIG.catchHearts && CONFIG.catchHearts.title) || "Màn 1: Hứng anh", "Hứng tim trong 30 giây"],
+    quiz:        ["💭", "Màn 2: Hiểu nhau không?", "Đố vui về hai đứa"],
+    memories:    ["🖼️", "Màn 3: Hộp kỷ niệm", "Lật thẻ tìm cặp ảnh"],
+    puzzle:      ["🧩", "Màn 4: Ghép hình", "Ghép lại bức ảnh"],
+    rescue:      ["🏰", "Màn 5: Giải cứu hoàng tử", "Vượt ải, hạ Rồng Chia Ly"],
+    confess:     ["💖", "Bất ngờ cuối cùng", "Điều anh muốn nói"]
+  };
+  const levelsBtn = document.getElementById("levels-btn");
+  const levelsEl = document.getElementById("levels");
+  const levelsList = levelsEl.querySelector(".levels-list");
+  levelsBtn.innerHTML = Icons.levels;
+  function openLevels() {
+    const reached = Math.max(loadProgress(), current);
+    levelsList.innerHTML = "";
+    Scenes.forEach((sc, i) => {
+      const [ic, title, sub] = LEVELS[sc.name] || ["❤️", "Phần " + (i + 1), ""];
+      const b = Utils.el("button", "level" + (i === current ? " current" : "") + (i < reached ? " done" : ""),
+        `<span class="lv-ic">${ic}</span><span class="lv-t"><b>${Utils.t(title)}</b><small>${i === current ? "Đang chơi" : Utils.t(sub)}</small></span><span class="lv-ok">${i < reached ? "✓" : ""}</span>`);
+      b.onclick = () => { closeLevels(); if (i !== current) { markProgress(i); goTo(i); } };
+      levelsList.appendChild(b);
+    });
+    const rs = Utils.el("button", "level restart", `<span class="lv-ic">${Icons.replay}</span><span class="lv-t"><b>Chơi lại từ đầu</b><small>Về phong thư, xoá tiến trình</small></span>`);
+    rs.onclick = () => { closeLevels(); restart(); };
+    levelsList.appendChild(rs);
+    levelsEl.hidden = false;
+    GameState.menuOpen = true;
+    dispatchEvent(new Event("blur"));                 // màn đang chơi thả hết nút đang giữ
+  }
+  function closeLevels() { levelsEl.hidden = true; GameState.menuOpen = false; }
+  levelsBtn.onclick = () => levelsEl.hidden ? openLevels() : closeLevels();
+  levelsEl.querySelector(".levels-x").onclick = closeLevels;
+  levelsEl.onclick = e => { if (e.target === levelsEl) closeLevels(); };     // chạm ra ngoài thì đóng
+  addEventListener("keydown", e => { if (e.key === "Escape" && !levelsEl.hidden) closeLevels(); });
+
   // ---------- lưu tiến trình (tải lại trang vẫn ở màn đang chơi) ----------
   const SAVE_KEY = "love-journey-progress";
   function saveProgress(i) { try { localStorage.setItem(SAVE_KEY, String(i)); } catch (e) {} }
